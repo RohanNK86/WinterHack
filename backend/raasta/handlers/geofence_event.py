@@ -4,12 +4,16 @@ EXIT home       -> start walk, budget 100, inside_home=False
 ENTER home      -> set home_enter_pending_at (debounce); the next ping >= 60 s later still inside
                    home confirms. Only then: Cedar CloseIncident as System::"geofence-handler" with
                    proof_source=LOCATION_HOME_ENTER_CONFIRMED, SendTaskSuccess {"outcome": "HOME"},
-                   put Raasta.IncidentClosed.
+                   put Raasta.IncidentClosed and notify the responders already alerted.
 ENTER/EXIT corridor -> inside_corridor flag.
 This is the ONLY module allowed to use raasta.authz.HOME_ENTER_CONFIRMED (tests/test_safety_code.py greps for it).
 """
 
-from raasta import authz, store
+import logging
+
+from raasta import authz, push, store
+
+log = logging.getLogger("raasta.geofence")
 
 
 def handler(event, context):
@@ -111,4 +115,33 @@ def confirm_home(elder, sample_time, still_inside):
         risk_budget=100,
         active_incident_id=None,
     )
+    if incident:
+        notify_home(elder, incident)
     return True
+
+
+def notify_home(elder, incident):
+    """Best-effort reassurance after saving GPS closure; never page new responders."""
+    recipients = list(incident.get("notified", []))
+    if not recipients:
+        return
+    incident_id = incident["incident_id"]
+    try:
+        ctx = authz.Context(
+            incident_status="CLOSED",
+            inside_home=True,
+            notified_responders=recipients,
+            proof_source=authz.HOME_ENTER_CONFIRMED,
+        )
+        decision = authz.authorize(
+            authz.Principal("System", "geofence-handler"), "NotifyFamily", "Incident", incident_id, ctx
+        )
+        store.write_audit(elder, "System::geofence-handler", "NotifyFamily", incident_id, decision, ctx.to_cedar())
+        if not decision.allowed:
+            raise PermissionError("Cedar denied the home notification")
+        push.family_alert(
+            elder, recipients, "Papa is home", "GPS confirmed Papa is home. This incident is closed.", "/home"
+        )
+    except Exception as exc:  # noqa: BLE001 - notification failures cannot undo confirmed GPS closure
+        log.error("Home notification failed for %s (%s)", elder, type(exc).__name__)
+        store.append_timeline(elder, incident_id, "DELIVERY_FAILED", f"home notification: {type(exc).__name__}")

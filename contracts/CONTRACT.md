@@ -44,7 +44,7 @@ Handler: `raasta.handlers.geofence_event` (Rohan).
 | detail-type | detail | Producer | Consumer |
 |---|---|---|---|
 | `Raasta.RiskAction` | `{elder_id, action: NUDGE\|ASK_PAPA\|ESCALATE, budget, walk_id}` | risk engine in `/gps/ping` (Rohan) | NUDGE → push notification (Chaithanya); ASK_PAPA → starts the escalation state machine (Rohan) |
-| `Raasta.IncidentClosed` | `{incident_id, closed_by, proof_source}` | geofence handler | web push "Papa is home" |
+| `Raasta.IncidentClosed` | `{incident_id, closed_by, proof_source}` | geofence handler | Closure event; the handler also sends web push "Papa is home" directly to the incident's already-notified responders after saving closure. Cedar `NotifyFamily` requires GPS-confirmed home and `CLOSED`; denied or failed delivery is recorded without reopening the incident. |
 
 ### Step Functions `raasta-escalation` (Rohan)
 Input `{incident_id, elder_id}`. Every stage is a `lambda:invoke.waitForTaskToken` on `escalation_notify` with `{stage, incident_id, token}`; the Lambda stores the token on the incident (`current_task_token`) and pages. Whoever resumes the run sends `SendTaskSuccess(token, {"outcome": ...})`:
