@@ -46,7 +46,7 @@ Read in this order: this file → [`docs/BLUEPRINT_v2.md`](docs/BLUEPRINT_v2.md)
 | **Rohan** | Backend core + escalation | ~30% | `backend/raasta/{api.py (Rohan routes), store.py, sim.py}`, `backend/raasta/handlers/{geofence_event,escalation_notify}.py`, `infra/`, `scripts/seed_demo.py` |
 | **Chaithanya** | Voice, Saathi agent, intelligence | ~28% | `backend/raasta/{voice,push,memory,sundowning,weather}.py`, `backend/raasta/agent/`, `backend/raasta/handlers/{weather_tick,weekly_report}.py`, `api.py` (Chaithanya routes), `policies/`, `risk.py` |
 | **Sinchana** | Web, Saathi PWA, phone, video | ~27% | `web/`, `phone/`, `docs/architecture.*`, `video/` |
-| **Subhash** | AWS accounts, deploy, ops, submission | ~15% (least code) | `docs/STATUS.md` (gate board), `docs/measured-latency.md`, `README.md`, `.github/`, `scripts/{deploy.sh,create_users.sh}`; deploys `infra/` |
+| **Subhash** | AWS accounts, deploy, ops, submission | ~15% (least code) | `docs/STATUS.md` (gate board), `docs/measured-latency.md`, `README.md`, `.github/`, `scripts/{check_aws,make_secret,deploy,create_users}.sh`, `scripts/measure_latency.py` (all already written); deploys `infra/` |
 
 `api.py` is shared: Rohan edits the routes marked `TODO(rohan)`, Chaithanya the ones marked `TODO(chaithanya)`. Keep edits inside your own route functions to avoid merge conflicts.
 
@@ -112,8 +112,8 @@ a gate I own, tick it in docs/STATUS.md and tell me who to notify. Start with R1
 | R7 | Deploy-and-test on AWS with `useMocks=false`: run `/sim/ping` walk, watch Step Functions in the console, fix. Tick **G4** (after R2, R3, R5 live) and **G6** (after R6 live with real voice). | **G2, G3** (G6 also **G5**) | more moto tests for edge cases: phone dies mid-walk, ENTER flapping, two responders tap at once |
 
 **Prompts for each task** (use if you start a fresh session):
-- R2: `Implement R2 from TEAM_PLAN.md. Accept both OwnTracks JSON and the simulator's {lat,lon,tst}. Use raasta.risk for the budget (don't change its numbers). Emit Raasta.RiskAction on the raasta bus exactly as in CONTRACT.md section 2. Tests with moto for: normal walk never alerts, off-route at night escalates within 6 sim-minutes, OwnTracks gets []. Then open a PR.`
-- R3: `Implement R3. The home ENTER must be debounced: store home_enter_pending_at; confirm only when a ping >= 60 s later is still inside home (check with BatchEvaluateGeofences or the tracker's last position). Only this module may use HOME_ENTER_CONFIRMED. Test flapping ENTER/EXIT does not close an incident.`
+- R2: `Implement R2 from TEAM_PLAN.md. Accept both OwnTracks JSON and the simulator's {lat,lon,tst}. Use raasta.risk for the budget (don't change its numbers). Emit Raasta.RiskAction on the raasta bus exactly as in CONTRACT.md section 2. Emit the EMF metric PingToBudgetMs (CONTRACT.md section 7). Tests with moto for: normal walk never alerts, off-route at night escalates within 6 sim-minutes, OwnTracks gets []. Then open a PR.`
+- R3: `Implement R3. The home ENTER must be debounced: store home_enter_pending_at; confirm only when a ping >= 60 s later is still inside home (check with BatchEvaluateGeofences or the tracker's last position). Only this module may use HOME_ENTER_CONFIRMED. Emit the EMF metric HomeEnterToClosedSeconds (CONTRACT.md section 7). Test flapping ENTER/EXIT does not close an incident.`
 - R6: `Implement R6. Each stage stores $$.Task.Token on the incident as current_task_token. /incident/respond sends {"outcome": ACCEPT|DECLINE}; /incident/with-responder computes haversine distance between the responder's lat/lon and Papa's last fix, asks Cedar MarkWithResponder with responder_distance_m, then sends {"outcome":"WITH_RESPONDER"}. None of these routes may ever close an incident. Keep VOICE_FAKE/PUSH_FAKE working.`
 - R7: `G2 and G3 are done. Build with scripts/build_lambda.sh, ask Subhash to deploy with -c useMocks=false, then drive /sim/ping with the lost-at-dusk walk and verify every stage in Step Functions and the audit rows. List anything broken with the fix.`
 
@@ -142,7 +142,7 @@ exact wait message from CLAUDE.md and do the "meanwhile" task. Start with C1.
 
 **Prompts:**
 - C1: `Implement C1. Use the Strands Agents SDK with BedrockModel(model_id=os.environ["BEDROCK_MODEL_ID"], guardrail_id=..., guardrail_version=...). Each @tool must call raasta.authz.authorize as Principal("Agent","saathi") and write_audit before doing anything. The agent only answers from Memory Book facts; if none match it must say "Pakka nahi pata, Priya se poochte hain" and log the question. Add a fake model for tests. If Bedrock errors, return {"error":"llm_unavailable"}; never invent an answer.`
-- C3: `G1 and G2 are done. Implement C3 with Twilio. Polly Kajal neural, hi-IN. Store each synthesized line in S3 (cache by hash) and use <Play> with a presigned URL. Validate X-Twilio-Signature using PUBLIC_BASE_URL. Measure: seconds from ASK_PAPA event to the watch ringing; log it as a CloudWatch EMF metric "AskPapaToRingSeconds".`
+- C3: `G1 and G2 are done. Implement C3 with Twilio. Polly Kajal neural, hi-IN. Store each synthesized line in S3 (cache by hash) and use <Play> with a presigned URL. Validate X-Twilio-Signature using PUBLIC_BASE_URL. Emit the EMF metrics AskPapaToRingSeconds and EscalationToResponderRingSeconds (namespace Raasta, dimension Service=raasta, CONTRACT.md section 7) from the Twilio status callback.`
 - C5: `Implement C5. Open-Meteo has no key: hourly temperature_2m and visibility, daily sunset, timezone Asia/Kolkata. The sundowning report groups Q# rows into minutes-from-sunset buckets exactly like contracts/mocks/sundowning_report.json. Numbers come from code; Bedrock only writes the 3-line summary.`
 
 ---
@@ -190,11 +190,11 @@ docs/STATUS.md when it passes. Tell me which teammates to notify after each gate
 | ID | Task | Gate |
 |---|---|---|
 | U1 | Push this scaffold to `main` (`git push -u origin main`), add teammates as collaborators, protect `main` (require PR + CI). Post "G0 done, pull main" in chat. | **G0** |
-| U2 | Account checks in **ap-south-1** (commands below). | **G1** |
-| U3 | Twilio: upgrade (~$20, removes "press any key"), buy a number, verify each team phone; generate VAPID keys (`npx web-push generate-vapid-keys`); verify an SES sender email; fill the secret. | **G1** |
-| U4 | `cdk bootstrap` + `scripts/build_lambda.sh` + `cdk deploy -c useMocks=true -c budgetEmail=<you>`; paste outputs into STATUS.md; create Cognito users (`scripts/create_users.sh`, generated by your agent); later run Rohan's seed (**G3**) and redeploy whenever asked. | **G2**, G3 |
+| U2 | Account checks in **ap-south-1**: run `./scripts/check_aws.sh` (✅ script written). | **G1** |
+| U3 | Twilio: upgrade (~$20, removes "press any key"), buy a number, verify each team phone; verify an SES sender email. After the first deploy run `./scripts/make_secret.sh` (✅ written: generates device key + VAPID keys, asks for Twilio/SES, fills `raasta/runtime`). | **G1** |
+| U4 | `cdk bootstrap`, then `./scripts/deploy.sh -c budgetEmail=<you>` (✅ written: tests → build → deploy → prints the STATUS.md block → health check); `./scripts/create_users.sh <UserPoolId>` (✅ written); later run Rohan's seed (**G3**) and `./scripts/deploy.sh --live` when asked. | **G2**, G3 |
 | U5 | Amplify Hosting: connect the repo, app root `web/`, env vars from STATUS.md; add the Amplify URL as `-c webOrigin=` and redeploy. | **G9** |
-| U6 | CloudWatch: dashboard `raasta` (already created) + an X-Ray service map screenshot; `scripts/measure_latency.py` (agent writes it) → `docs/measured-latency.md`: GPS ping → budget, ASK_PAPA → watch rings, home ENTER → closed. | **G10** |
+| U6 | CloudWatch: dashboard `raasta` (already created) + an X-Ray service map screenshot; `python3 scripts/measure_latency.py --api <ApiUrl> --lat <home lat> --lon <home lon>` (✅ written) → `docs/measured-latency.md`. | **G10** |
 | U7 | README "Judge this in 90 seconds" + limitations + AWS table, repo public, submission form, confirm all 4 students verified. | **G11** |
 
 **U2 commands** (install AWS CLI v2 and `npm i -g aws-cdk` first; `aws configure` with region `ap-south-1`):
@@ -218,7 +218,7 @@ If the Bedrock call fails: enable model access in the console. If Nova 2 Lite is
 ```
 `aws secretsmanager put-secret-value --secret-id raasta/runtime --secret-string file://secret.json --region ap-south-1` (then delete `secret.json`).
 
-**Deploy** (from repo root):
+**Deploy** (from repo root; `scripts/deploy.sh` does all of this):
 ```bash
 ./scripts/build_lambda.sh
 cd infra && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt

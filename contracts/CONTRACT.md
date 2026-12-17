@@ -83,3 +83,16 @@ Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (re
 
 ## 5. Environment variables (set by CDK; local values in `backend/.env.example`)
 `TABLE_NAME, TRACKER_NAME, GEOFENCE_COLLECTION, PLACE_INDEX, ROUTE_CALCULATOR, EVENT_BUS, STATE_MACHINE_ARN, AUDIO_BUCKET, SNS_TOPIC_ARN, SECRETS_ID, AVP_POLICY_STORE_ID, AUTHZ_ENGINE (local|avp), BEDROCK_MODEL_ID, BEDROCK_GUARDRAIL_ID, BEDROCK_GUARDRAIL_VERSION, POLLY_VOICE (Kajal), TRANSCRIBE_LANG (hi-IN), DEMO_MODE, PUBLIC_BASE_URL, VOICE_FAKE, PUSH_FAKE`
+
+## 6. Identity mapping (used by `scripts/create_users.sh`)
+Cedar `Responder` id = Cognito `cognito:username` from the JWT. Cedar roles = Cognito groups: `family` → `Role::"Family"`, `familyadmin` → `Role::"FamilyAdmin"`, `neighbour` → `Role::"Neighbour"`, `guard` → `Role::"Guard"`. Demo users: `priya` (family, familyadmin), `rohit` (family), `sharma-ji` (neighbour), `guard-1` (guard).
+
+## 7. Latency metrics (read by `scripts/measure_latency.py`)
+CloudWatch namespace **`Raasta`**, dimension `Service=raasta`, emitted as EMF log lines:
+
+| Metric | Unit | Emitted by | Measures |
+|---|---|---|---|
+| `PingToBudgetMs` | Milliseconds | Rohan, `/gps/ping` + `/sim/ping` | request received → budget stored |
+| `AskPapaToRingSeconds` | Seconds | Chaithanya, Twilio status callback `ringing` | `Raasta.RiskAction` ASK_PAPA time → Papa's phone (watch) ringing |
+| `EscalationToResponderRingSeconds` | Seconds | Chaithanya, Twilio status callback | stage entered → responder's phone ringing |
+| `HomeEnterToClosedSeconds` | Seconds | Rohan, geofence handler | Location Service ENTER `SampleTime` → incident closed (includes the 60 s debounce) |
