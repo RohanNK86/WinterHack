@@ -22,7 +22,7 @@ Base URL: `https://<api-id>.execute-api.ap-south-1.amazonaws.com` (Subhash posts
 | `POST /push/subscribe/family` | Cognito JWT | Family, neighbour, guard web | Chaithanya | `{subscription}` → `{ok}`. Stored as `PUSH#<user>#<hash>`; the user comes from the login, never the body. Separate path because API Gateway does not check logins on `/push/subscribe`. |
 | `GET /memory` · `POST /memory` · `DELETE /memory/{fact_id}` | Cognito JWT (family) | Family web | Chaithanya | → `memory_list.json`; POST `{topic, fact_text}` → `{ok, fact_id}`. Cedar `ReadMemoryBook` / `EditMemoryBook` (family only). |
 | `POST /voice/greeting` | Cognito JWT (family) | Family web | Chaithanya | → `{upload_url}` presigned S3 PUT for the daughter's recorded greeting. PUT a WAV with header `Content-Type: audio/wav`. |
-| `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json` |
+| `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json`. Family only (Cedar `ReadMemoryBook`). Seven days from `week`; default is this week's Monday. `peak_window_local` is `null` when there were no questions. |
 | `GET /audit?limit=50` | Cognito JWT (familyadmin) | Family web | Rohan | → `{items:[{at, principal, action, decision, policy, reason}]}` |
 | `GET /health` | none | Subhash / CI | Rohan | → `{ok, version, authz_engine, region}` |
 
@@ -63,7 +63,7 @@ Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (re
 
 | Entity | PK | SK | Attributes |
 |---|---|---|---|
-| Elder profile + live state | `ELDER#<id>` | `PROFILE` | `display_name, home_geofence_id, corridor_geofence_id, usual_walk_min, risk_budget, walk_started_at, inside_home, inside_corridor, home_enter_pending_at, last_ping_at, battery_pct, last_lat, last_lon, weather{temp_c, visibility_m, sunset_utc}, nudge_sent, ask_sent, active_incident_id` |
+| Elder profile + live state | `ELDER#<id>` | `PROFILE` | `display_name, usual_walk_start_local? ("17:00"), prewalk_nudge_date?, home_geofence_id, corridor_geofence_id, usual_walk_min, risk_budget, walk_started_at, inside_home, inside_corridor, home_enter_pending_at, last_ping_at, battery_pct, last_lat, last_lon, weather{temp_c, visibility_m, sunset_utc}, nudge_sent, ask_sent, active_incident_id` |
 | Responder | `ELDER#<id>` | `RESP#<order>#<user>` | `name, phone_e164, role (daughter\|son\|neighbour\|guard), cognito_sub` |
 | Memory fact | `ELDER#<id>` | `MEM#<fact_id>` | `topic, fact_text, updated_by, updated_at` |
 | Incident | `ELDER#<id>` | `INC#<incident_id>` | `status, stage, current_task_token, execution_arn, notified[], opened_at, closed_at, closed_by, proof_source, reason, timeline[]`; GSI1PK=`INC_STATUS#<status>` |
