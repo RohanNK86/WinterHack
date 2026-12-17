@@ -1,0 +1,77 @@
+1
+00:00:00,500 --> 00:00:06,000
+Every winter evening, Papa walks the same loop.
+
+2
+00:00:06,000 --> 00:00:13,000
+He has early dementia. In December the sun sets at 5:20,
+and in the fog one wrong turn looks like every other lane.
+
+3
+00:00:13,000 --> 00:00:20,000
+Raasta needs only the phone in his pocket
+and a ₹1,500 calling watch.
+
+4
+00:00:20,000 --> 00:00:30,000
+On his usual route, on time, nothing happens.
+And nobody can see where he is.
+
+5
+00:00:45,000 --> 00:00:55,000
+When he leaves his route as the light goes,
+a Winter Risk Budget starts to drain. Plain code, no AI deciding.
+
+6
+00:00:55,000 --> 00:00:59,000
+[Watch] "Papa, it's getting dark. Let's go home."
+
+7
+00:00:59,000 --> 00:01:04,000
+Papa: "Yes, I'm fine."  (logged, not trusted)
+
+8
+00:01:04,000 --> 00:01:12,000
+"I'm fine" never closes an alert. The ladder keeps going:
+Priya, the neighbour, the colony guard.
+
+9
+00:01:12,000 --> 00:01:20,000
+Priya sees his live location only now, because the ladder reached her.
+
+10
+00:01:20,000 --> 00:01:26,000
+A neighbour within 50 metres says "I'm with Papa", and the calls stop.
+
+11
+00:01:26,000 --> 00:01:35,000
+Only when his phone's GPS confirms he is home, twice, a minute apart,
+does the alert close.
+
+12
+00:01:35,000 --> 00:01:41,000
+Papa: "When is Priya coming?"
+
+13
+00:01:41,000 --> 00:01:47,000
+Saathi: "Papa, Priya is coming on Saturday at ten in the morning."
+
+14
+00:01:47,000 --> 00:01:57,000
+Saathi answers only from facts the family wrote.
+If it doesn't know: "Not sure, let's ask Priya."
+
+15
+00:01:57,000 --> 00:02:10,000
+"When is Priya coming": 11 times this week, mostly just after sunset.
+A pattern to show his doctor, not a diagnosis.
+
+16
+00:02:10,000 --> 00:02:40,000
+Amazon Location · Lambda · EventBridge · Step Functions ·
+Cedar in Verified Permissions · Bedrock
+
+17
+00:02:40,000 --> 00:02:55,000
+Try it, no login: Walk Papa.
+Not an emergency service. 112 is always on screen.

@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" font-family="Segoe UI, Noto Sans, Helvetica, Arial, sans-serif">
+  <!-- Raasta architecture. Source of docs/architecture.png (render: see docs/architecture.md). -->
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b4a3a"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/>
+    </marker>
+    <style>
+      .t { font-size: 17px; font-weight: 700; fill: #2b2118; }
+      .s { font-size: 13.5px; fill: #5b4a3a; }
+      .k { font-size: 12.5px; fill: #5b4a3a; font-style: italic; }
+      .h { font-size: 14px; font-weight: 700; letter-spacing: .08em; fill: #8a7663; }
+      .box { fill: #ffffff; stroke: #d9c9b3; stroke-width: 1.5; }
+      .aws { fill: #fff8ef; stroke: #e3a35c; stroke-width: 1.5; }
+      .safe { fill: #eef7f1; stroke: #2f7a4f; stroke-width: 2; }
+      .ext { fill: #f3f1ff; stroke: #8f86c9; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .ln { stroke: #5b4a3a; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+      .red { stroke: #b3261e; stroke-width: 2.4; fill: none; marker-end: url(#r); }
+      .lbl { font-size: 12px; fill: #5b4a3a; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" fill="#fbf6ee"/>
+  <text x="40" y="52" font-size="30" font-weight="800" fill="#c2621a">Raasta</text>
+  <text x="160" y="52" font-size="18" fill="#5b4a3a">a winter walk-home companion · AWS ap-south-1 · the model chooses words, code decides actions</text>
+
+  <!-- columns -->
+  <text x="40" y="100" class="h">PAPA</text>
+  <text x="430" y="100" class="h">AWS · RAASTA STACK (CDK)</text>
+  <text x="1300" y="100" class="h">FAMILY · NEIGHBOUR · GUARD</text>
+  <rect x="410" y="112" width="850" height="830" rx="22" fill="none" stroke="#e3a35c" stroke-width="2" stroke-dasharray="8 6"/>
+
+  <!-- Papa -->
+  <rect class="box" x="40" y="120" width="300" height="96" rx="16"/>
+  <text x="60" y="150" class="t">Android phone · OwnTracks</text>
+  <text x="60" y="173" class="s">background GPS every 15 s, screen locked</text>
+  <text x="60" y="194" class="s">HTTP Basic device key</text>
+
+  <rect class="box" x="40" y="240" width="300" height="96" rx="16"/>
+  <text x="60" y="270" class="t">Saathi PWA</text>
+  <text x="60" y="293" class="s">"Saathi se poochiye" (16 kHz WAV)</text>
+  <text x="60" y="314" class="s">"Mujhe call karo" · consent screen</text>
+
+  <rect class="box" x="40" y="360" width="300" height="96" rx="16"/>
+  <text x="60" y="390" class="t">Fire-Boltt watch (₹1,500)</text>
+  <text x="60" y="413" class="s">Bluetooth calls ring on the wrist</text>
+  <text x="60" y="434" class="s">Web Push nudges mirrored from phone</text>
+
+  <rect class="ext" x="40" y="520" width="300" height="74" rx="16"/>
+  <text x="60" y="550" class="t">Twilio voice</text>
+  <text x="60" y="572" class="s">calls to Indian mobiles, Hindi TwiML</text>
+
+  <rect class="ext" x="40" y="614" width="300" height="74" rx="16"/>
+  <text x="60" y="644" class="t">Open-Meteo</text>
+  <text x="60" y="666" class="s">temp, fog, sunset · read by the weather tick</text>
+
+  <rect class="ext" x="40" y="708" width="300" height="74" rx="16"/>
+  <text x="60" y="738" class="t">Browser push services</text>
+  <text x="60" y="760" class="s">VAPID Web Push (FCM, Mozilla, Apple)</text>
+
+  <!-- API -->
+  <rect class="aws" x="440" y="130" width="300" height="120" rx="16"/>
+  <text x="460" y="160" class="t">API Gateway HTTP API</text>
+  <text x="460" y="183" class="s">Cognito JWT authorizer</text>
+  <text x="460" y="204" class="s">public: /gps /sim /saathi /twilio</text>
+  <text x="460" y="225" class="s">5 rps throttle on /sim/ping</text>
+
+  <rect class="aws" x="440" y="280" width="300" height="130" rx="16"/>
+  <text x="460" y="310" class="t">Lambda · FastAPI (Mangum)</text>
+  <text x="460" y="333" class="s">GPS ingest + Winter Risk Budget</text>
+  <text x="460" y="354" class="s">rescue, memory, Saathi, reports</text>
+  <text x="460" y="375" class="s">EMF latency metrics</text>
+  <text x="460" y="396" class="k">deterministic: no model decides</text>
+
+  <rect class="safe" x="440" y="440" width="300" height="118" rx="16"/>
+  <text x="460" y="470" class="t">Verified Permissions · Cedar</text>
+  <text x="460" y="493" class="s">12 policies: no location at home,</text>
+  <text x="460" y="514" class="s">map only once the ladder reaches you,</text>
+  <text x="460" y="535" class="s">only GPS home closes · every call audited</text>
+
+  <rect class="aws" x="440" y="588" width="300" height="96" rx="16"/>
+  <text x="460" y="618" class="t">DynamoDB (single table)</text>
+  <text x="460" y="641" class="s">profile, incidents, memory, audit</text>
+  <text x="460" y="662" class="s">pings TTL 7 days</text>
+
+  <rect class="aws" x="440" y="714" width="300" height="96" rx="16"/>
+  <text x="460" y="744" class="t">Secrets Manager · S3</text>
+  <text x="460" y="767" class="s">device key, Twilio, VAPID · audio</text>
+  <text x="460" y="788" class="s">(greeting, questions, Polly lines)</text>
+
+  <rect class="aws" x="440" y="836" width="300" height="86" rx="16"/>
+  <text x="460" y="866" class="t">CloudWatch · X-Ray</text>
+  <text x="460" y="889" class="s">dashboard, alarms, measured latency</text>
+
+  <!-- middle-right column -->
+  <rect class="aws" x="800" y="130" width="420" height="120" rx="16"/>
+  <text x="820" y="160" class="t">Amazon Location Service</text>
+  <text x="820" y="183" class="s">tracker · geofences: home 60 m, route corridor 40 m</text>
+  <text x="820" y="204" class="s">Places: "Aminabad Market ke paas" · Routes: way home</text>
+  <text x="820" y="225" class="s">Maps (API key) for the rescue map</text>
+
+  <rect class="aws" x="800" y="280" width="420" height="96" rx="16"/>
+  <text x="820" y="310" class="t">EventBridge</text>
+  <text x="820" y="333" class="s">geofence ENTER / EXIT → handler (60 s home debounce)</text>
+  <text x="820" y="354" class="s">raasta bus: RiskAction NUDGE · ASK_PAPA · ESCALATE</text>
+
+  <rect class="aws" x="800" y="406" width="420" height="140" rx="16" stroke-width="2.5"/>
+  <text x="820" y="436" class="t">Step Functions · escalation ladder</text>
+  <text x="820" y="459" class="s">waitForTaskToken per stage:</text>
+  <text x="820" y="482" class="s" font-weight="700">ASK_PAPA → DAUGHTER → NEIGHBOUR → GUARD → EVERYONE</text>
+  <text x="820" y="505" class="s">ends only on HOME (GPS) or admin close with reason</text>
+  <text x="820" y="528" class="k">"haan theek hoon" is logged, never an outcome</text>
+
+  <rect class="aws" x="800" y="576" width="420" height="120" rx="16"/>
+  <text x="820" y="606" class="t">Saathi: Strands agent on Bedrock</text>
+  <text x="820" y="629" class="s">Nova 2 Lite + Guardrail (contextual grounding)</text>
+  <text x="820" y="650" class="s">answers only from the family's Memory Book</text>
+  <text x="820" y="671" class="s">Transcribe hi-IN in · Polly Kajal (Hindi) out</text>
+
+  <rect class="aws" x="800" y="726" width="420" height="96" rx="16"/>
+  <text x="820" y="756" class="t">EventBridge Scheduler (IST)</text>
+  <text x="820" y="779" class="s">weather + pre-walk nudge every 5 min</text>
+  <text x="820" y="800" class="s">Sunday 9 AM sundowning report → SES email</text>
+
+  <rect class="aws" x="800" y="852" width="420" height="70" rx="16"/>
+  <text x="820" y="882" class="t">Cognito user pool</text>
+  <text x="820" y="904" class="s">groups: family · familyadmin · neighbour · guard</text>
+
+  <!-- Family -->
+  <rect class="box" x="1300" y="130" width="260" height="150" rx="16"/>
+  <text x="1320" y="160" class="t">Family web (Next.js)</text>
+  <text x="1320" y="183" class="s">Amplify Hosting</text>
+  <text x="1320" y="206" class="s">/home  /rescue  /doctor</text>
+  <text x="1320" y="229" class="s">/audit  Memory Book</text>
+  <text x="1320" y="252" class="s">112 banner on every state</text>
+
+  <rect class="box" x="1300" y="310" width="260" height="110" rx="16"/>
+  <text x="1320" y="340" class="t">"Walk Papa" simulator</text>
+  <text x="1320" y="363" class="s">no login · papa-demo</text>
+  <text x="1320" y="386" class="s">same pipeline as the phone</text>
+
+  <rect class="box" x="1300" y="450" width="260" height="110" rx="16"/>
+  <text x="1320" y="480" class="t">Responder phones</text>
+  <text x="1320" y="503" class="s">call + Web Push alert</text>
+  <text x="1320" y="526" class="s">"I'm with Papa" ≤ 50 m</text>
+
+  <rect class="box" x="1300" y="590" width="260" height="96" rx="16"/>
+  <text x="1320" y="620" class="t">Doctor</text>
+  <text x="1320" y="643" class="s">questions vs sunset:</text>
+  <text x="1320" y="664" class="s">a pattern, not a diagnosis</text>
+
+  <!-- arrows: routed through the gutters, never across a box -->
+  <!-- Papa -> API -->
+  <path class="ln" d="M340,168 L440,168"/>
+  <text x="352" y="160" class="lbl">GPS ping</text>
+  <path class="ln" d="M340,288 L395,288 L395,215 L440,215"/>
+  <text x="350" y="306" class="lbl">ask / call me</text>
+  <!-- API -> Lambda -> Cedar -->
+  <path class="ln" d="M590,250 L590,280"/>
+  <path class="ln" d="M590,410 L590,440"/>
+  <!-- Lambda -> DynamoDB -->
+  <path class="ln" d="M740,395 L758,395 L758,636 L740,636"/>
+  <!-- Lambda -> Location -->
+  <path class="ln" d="M740,300 L770,300 L770,190 L800,190"/>
+  <text x="742" y="290" class="lbl">position</text>
+  <!-- Lambda -> EventBridge (risk action) -->
+  <path class="red" d="M740,345 L800,345"/>
+  <!-- Location -> EventBridge -> Step Functions -->
+  <path class="ln" d="M1010,250 L1010,280"/>
+  <path class="red" d="M1010,376 L1010,406"/>
+  <text x="1020" y="397" class="lbl" fill="#b3261e">ASK_PAPA starts the ladder</text>
+  <!-- Lambda -> Saathi agent -->
+  <path class="ln" d="M740,380 L782,380 L782,630 L800,630"/>
+  <text x="808" y="566" class="lbl">tools Cedar-checked, audited</text>
+  <!-- Step Functions -> Twilio (through the gap under Cedar) -->
+  <path class="red" d="M800,500 L775,500 L775,573 L340,573"/>
+  <text x="430" y="567" class="lbl" fill="#b3261e" font-weight="700">call Papa, then each responder</text>
+  <!-- Step Functions -> push (through the gap under DynamoDB) -->
+  <path class="red" d="M800,520 L790,520 L790,699 L380,699 L380,745 L340,745"/>
+  <text x="560" y="693" class="lbl" fill="#b3261e" font-weight="700">Web Push</text>
+  <!-- Twilio -> watch; push -> watch -->
+  <path class="ln" d="M190,520 L190,456"/>
+  <text x="198" y="494" class="lbl">rings on the wrist</text>
+  <path class="ln" d="M40,745 L22,745 L22,408 L40,408"/>
+  <!-- push -> responders (along the bottom) -->
+  <path class="red" d="M190,782 L190,962 L1282,962 L1282,505 L1300,505"/>
+  <text x="560" y="956" class="lbl" fill="#b3261e" font-weight="700">alert when the ladder reaches you · "Papa is home" after GPS confirms</text>
+  <!-- Family web + simulator -> API (top lane) -->
+  <path class="ln" d="M1300,170 L1276,170 L1276,116 L600,116 L600,130"/>
+  <path class="ln" d="M1300,365 L1276,365 L1276,170"/>
+  <text x="930" y="110" class="lbl">Cognito JWT · and /sim/ping with no login</text>
+  <!-- Location Maps -> web -->
+  <path class="ln" d="M1220,215 L1300,215"/>
+  <text x="1226" y="208" class="lbl">tiles</text>
+  <!-- Scheduler -> doctor (SES) -->
+  <path class="ln" d="M1220,795 L1270,795 L1270,640 L1300,640" stroke-dasharray="4 3"/>
+  <text x="1226" y="815" class="lbl">SES</text>
+  <!-- key -->
+  <rect x="1300" y="720" width="260" height="200" rx="16" fill="#ffffff" stroke="#d9c9b3"/>
+  <text x="1320" y="748" class="h">KEY</text>
+  <rect x="1320" y="762" width="28" height="18" rx="4" class="aws"/><text x="1358" y="776" class="s">AWS service</text>
+  <rect x="1320" y="790" width="28" height="18" rx="4" class="safe"/><text x="1358" y="804" class="s">safety rules (Cedar)</text>
+  <rect x="1320" y="818" width="28" height="18" rx="4" class="ext"/><text x="1358" y="832" class="s">non-AWS, on purpose</text>
+  <path class="red" d="M1320,858 L1350,858"/><text x="1358" y="862" class="s">alert path</text>
+  <text x="1320" y="895" class="s" font-weight="700" fill="#b3261e">112 is always shown.</text>
+</svg>
