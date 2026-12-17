@@ -227,6 +227,16 @@ cdk deploy -c useMocks=true -c budgetEmail=<you>     # G2 (web can use it at onc
 cdk deploy -c useMocks=false                          # after G4; every redeploy: build_lambda.sh first
 ```
 
+**Auto-deploy** (`.github/workflows/deploy.yml`): after the one-time setup below, every merge to `main` runs the tests, builds and deploys; the run summary shows the values for STATUS.md. Nobody needs to run `deploy.sh` again. The workflow does nothing until `AWS_DEPLOY_ROLE_ARN` is set.
+
+One-time setup (after the first manual deploy, so `cdk bootstrap` is done):
+1. AWS IAM → Identity providers → Add provider → OpenID Connect, URL `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
+2. IAM → Roles → Create role → Web identity → that provider, audience `sts.amazonaws.com`, org `RohanNK86`, repo `WinterHack`, branch `main`. No managed policy; add an inline policy allowing `sts:AssumeRole` on `arn:aws:iam::*:role/cdk-*`. Name it `raasta-github-deploy`.
+3. GitHub repo → Settings → Secrets and variables → Actions → Variables: `AWS_DEPLOY_ROLE_ARN` = the role ARN, `USE_MOCKS=true`. (Rohan, as repo owner, does this or gives Subhash admin.)
+
+Switching modes = edit a variable, then Actions → deploy → Run workflow: `USE_MOCKS=false` (after G3), `VOICE_FAKE=false` and `PUSH_FAKE=false` (after G5), `WEB_ORIGIN=<Amplify URL>` (G9). **Freeze before recording the demo:** `DEPLOY_ENABLED=false`.
+Still manual (one time, never in CI): `make_secret.sh`, `create_users.sh`, `seed_demo.py`.
+
 ---
 
 ## 8. Rules of the road
