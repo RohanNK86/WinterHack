@@ -21,5 +21,6 @@ action CloseIncidentWithReason appliesTo { principal: [Responder, Agent], resour
 action MarkWithResponder appliesTo { principal: [Responder], resource: [Incident], context: IncidentContext };
 action NotifyFamily appliesTo { principal: [System, Agent], resource: [Incident], context: IncidentContext };
 action ReadMemoryBook appliesTo { principal: [Agent, Responder], resource: [Elder], context: IncidentContext };
+action EditMemoryBook appliesTo { principal: [Responder, Agent], resource: [Elder], context: IncidentContext };
 action GetDirectionsHome appliesTo { principal: [Agent], resource: [Elder], context: IncidentContext };
 action LogQuestion appliesTo { principal: [Agent], resource: [Elder], context: IncidentContext };

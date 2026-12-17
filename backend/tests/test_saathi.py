@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
 import boto3
 import pytest
@@ -64,7 +65,6 @@ def table(monkeypatch):
         "TABLE_NAME": "RaastaTable", "AUTHZ_ENGINE": "local",
     }.items():
         monkeypatch.setenv(k, v)
-    monkeypatch.delenv("BEDROCK_GUARDRAIL_ID", raising=False)
     with mock_aws():
         store.table.cache_clear()
         t = boto3.resource("dynamodb").create_table(
@@ -84,17 +84,31 @@ def table(monkeypatch):
         store.table.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def guardrail(monkeypatch):
+    """A configured guardrail that accepts everything, so each test shows what the code itself rejects."""
+    client = Mock()
+    client.apply_guardrail.return_value = {"action": "NONE"}
+    monkeypatch.setenv("BEDROCK_GUARDRAIL_ID", "gr-1")
+    monkeypatch.setattr(saathi, "boto3", Mock(client=Mock(return_value=client)))
+    return client
+
+
 def rows(table, prefix):
     return [i for i in table.scan()["Items"] if i["PK"] == "ELDER#papa" and i["SK"].startswith(prefix)]
 
 
+def spoken(text, fact_id=None, repeats=1):
+    return {"answer_text": text, "grounded_fact_id": fact_id, "repeat_count_today": repeats, "grounded": True}
+
+
 def unknown(result):
-    return result == {"answer_text": saathi.UNKNOWN, "grounded_fact_id": None, "grounded": False}
+    return result["answer_text"] == saathi.UNKNOWN and not result["grounded"] and result["grounded_fact_id"] is None
 
 
 def test_answers_from_the_memory_book_and_logs_it(table):
     result = saathi.ask("papa", "Priya kab aayegi?", model=FakeModel(READ, cite("mem-visit-priya"), GOOD))
-    assert result == {"answer_text": GOOD, "grounded_fact_id": "mem-visit-priya", "grounded": True}
+    assert result == spoken(GOOD, "mem-visit-priya")
     [q] = rows(table, "Q#")
     assert (q["question_text"], q["topic"], q["answer_fact_id"], q["channel"]) == (
         "Priya kab aayegi?", "family_visit", "mem-visit-priya", "PWA")
@@ -171,7 +185,7 @@ def test_directions_home():
     text = "Seedha chaliye, phir 200 metre baad baayein."
     model = FakeModel(("get_directions_home", {}), cite("directions", "home"), f"Papa, {text}")
     result = saathi.ask("papa", "Ghar kaise jaun?", model=model, directions=lambda elder_id: text)
-    assert result == {"answer_text": f"Papa, {text}", "grounded_fact_id": None, "grounded": True}
+    assert result == spoken(f"Papa, {text}")
 
 
 def test_directions_unavailable_are_never_invented():
@@ -179,20 +193,36 @@ def test_directions_unavailable_are_never_invented():
     assert unknown(saathi.ask("papa", "Ghar kaise jaun?", model=model))
 
 
-@pytest.mark.parametrize("action,spoken", [("NONE", True), ("GUARDRAIL_INTERVENED", False)])
-def test_guardrail_checks_the_answer_against_the_cited_fact(monkeypatch, action, spoken):
-    calls = []
-
-    class Client:
-        def apply_guardrail(self, **kwargs):
-            calls.append(kwargs)
-            return {"action": action}
-
-    monkeypatch.setenv("BEDROCK_GUARDRAIL_ID", "gr-1")
-    monkeypatch.setattr(saathi.boto3, "client", lambda *a, **k: Client())
+@pytest.mark.parametrize("action,accepted", [("NONE", True), ("GUARDRAIL_INTERVENED", False)])
+def test_guardrail_checks_the_answer_against_the_cited_fact(guardrail, action, accepted):
+    guardrail.apply_guardrail.return_value = {"action": action}
     result = saathi.ask("papa", "Priya kab aayegi?", model=FakeModel(READ, cite("mem-visit-priya"), GOOD))
-    assert result["grounded"] is spoken
-    assert [c["text"]["text"] for c in calls[0]["content"]] == [VISIT, "Priya kab aayegi?", GOOD]
+    assert result["grounded"] is accepted
+    content = guardrail.apply_guardrail.call_args.kwargs["content"]
+    assert [c["text"]["text"] for c in content] == [VISIT, "Priya kab aayegi?", GOOD]
+
+
+@pytest.mark.parametrize("answer", [GOOD, "Papa, Priya Ravivaar ko subah 10 baje aayegi."])
+def test_missing_guardrail_is_an_error_never_an_accepted_answer(table, monkeypatch, answer):
+    """Regression: with no BEDROCK_GUARDRAIL_ID, a changed visit day used to pass as grounded."""
+    monkeypatch.delenv("BEDROCK_GUARDRAIL_ID")
+    monkeypatch.setattr(saathi, "_days", lambda text: set())   # prove the guardrail step alone fails closed
+    result = saathi.ask("papa", "Priya kab aayegi?", model=FakeModel(READ, cite("mem-visit-priya"), answer))
+    assert result["error"] == "llm_unavailable" and "answer_text" not in result
+    assert rows(table, "Q#")[0]["answer_fact_id"] is None
+
+
+@pytest.mark.parametrize("day", ["Ravivaar ko", "Sunday ko", "itwar ko", "रविवार को", "kal", "aaj"])
+def test_changed_visit_day_is_rejected_even_if_the_guardrail_misses_it(day):
+    model = FakeModel(READ, cite("mem-visit-priya"), f"Papa, Priya {day} subah 10 baje aayegi.")
+    assert unknown(saathi.ask("papa", "Priya kab aayegi?", model=model))
+
+
+@pytest.mark.parametrize("day", ["Shanivaar", "Shanivar", "shaniwar", "Saturday", "शनिवार"])
+def test_same_day_in_another_spelling_is_accepted(day):
+    answer = f"Papa, Priya {day} ko subah 10 baje aayegi."
+    model = FakeModel(READ, cite("mem-visit-priya"), answer)
+    assert saathi.ask("papa", "Priya kab aayegi?", model=model)["answer_text"] == answer
 
 
 def test_real_bedrock_model_is_configured_with_the_guardrail(monkeypatch):
@@ -218,6 +248,6 @@ def test_time_comes_from_the_clock_not_the_model(table, monkeypatch):
         return saathi.ask("papa", "Abhi kitne baje hain?", model=FakeModel(READ, cite("clock", "time"), answer))
 
     right = "Papa, abhi shaam ke 5:20 baje hain."
-    assert ask(right) == {"answer_text": right, "grounded_fact_id": None, "grounded": True}
+    assert ask(right) == spoken(right)
     assert unknown(ask("Papa, abhi 7:45 baje hain."))
     assert rows(table, "Q#")[0]["topic"] == "time"
