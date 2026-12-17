@@ -12,6 +12,7 @@ import base64
 import binascii
 import logging
 import os
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -22,7 +23,7 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from raasta import memory, mocks, push, rescue, sim, speech, store
+from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning
 
 log = logging.getLogger("raasta.api")
 
@@ -352,9 +353,11 @@ def voice_greeting(request: Request, elder: str = "papa"):
 
 
 @app.get("/reports/sundowning")
-def sundowning(week: str | None = None):
-    # TODO(chaithanya): aggregate Q# rows by minutes_from_sunset (raasta.sundowning).
-    return _mock_or_todo("sundowning_report", "chaithanya")
+def sundowning_report(request: Request, week: date | None = None, elder: str = "papa"):
+    if mocks.use_mocks():
+        return mocks.load("sundowning_report")
+    rescue.check(elder, rescue.identity(request), "ReadMemoryBook", "Elder", elder)
+    return sundowning.report(elder, week or sundowning.monday(datetime.now(memory.IST).date()))
 
 
 handler = Mangum(app, lifespan="off")
