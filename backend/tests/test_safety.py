@@ -28,7 +28,7 @@ GEOFENCE = Principal("System", "geofence-handler")
 ESCALATION = Principal("System", "escalation")
 SAATHI = Principal("Agent", "saathi")
 
-ACTIVE = dict(incident_status="ACTIVE_OUTSIDE_HOME", inside_home=False)
+ACTIVE = {"incident_status": "ACTIVE_OUTSIDE_HOME", "inside_home": False}
 
 
 def allowed(p, action, rtype, ctx, rid="papa"):
@@ -143,3 +143,24 @@ def test_only_escalation_workflow_pages_family_and_only_when_active():
     assert allowed(ESCALATION, "NotifyFamily", "Incident", Context(**ACTIVE), rid="inc-1")
     assert not allowed(ESCALATION, "NotifyFamily", "Incident", Context(incident_status="NONE"), rid="inc-1")
     assert not allowed(GEOFENCE, "NotifyFamily", "Incident", Context(**ACTIVE), rid="inc-1")
+
+
+def test_geofence_can_notify_only_after_gps_confirmed_closure():
+    ctx = Context(incident_status="CLOSED", inside_home=True, proof_source=HOME_ENTER_CONFIRMED)
+    assert allowed(GEOFENCE, "NotifyFamily", "Incident", ctx, rid="inc-1")
+    for who in (ESCALATION, SAATHI, PRIYA, NEIGHBOUR):
+        assert not allowed(who, "NotifyFamily", "Incident", ctx, rid="inc-1")
+
+
+@pytest.mark.parametrize("fields", [
+    {"incident_status": "ACTIVE_OUTSIDE_HOME"},
+    {"incident_status": "WITH_RESPONDER"},
+    {"incident_status": "NONE"},
+    {"inside_home": False},
+    {"proof_source": None},
+    {"proof_source": API_REQUEST},
+])
+def test_geofence_cannot_notify_without_gps_confirmed_closure(fields):
+    ctx = Context(**{"incident_status": "CLOSED", "inside_home": True,
+                     "proof_source": HOME_ENTER_CONFIRMED, **fields})
+    assert not allowed(GEOFENCE, "NotifyFamily", "Incident", ctx, rid="inc-1")
