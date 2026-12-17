@@ -4,7 +4,7 @@ The owner ticks a gate (✅ + time + note) and pushes. Agents check this file be
 
 | Gate | What "done" means | Owner | Target (IST) | Status |
 |---|---|---|---|---|
-| **G0** Scaffold on `main` | Repo pushed: contract, mocks, policies, risk engine, CDK, tests green | Subhash | Thu 6 PM | ⬜ |
+| **G0** Scaffold on `main` | Repo pushed: contract, mocks, policies, risk engine, CDK, tests green | Subhash | Thu 6 PM | ✅ Thu Dec 17, commit 7d40e2c on main |
 | **G1** Accounts ready | All checks in TEAM_PLAN.md §Subhash U2 pass (Bedrock Nova 2 Lite from ap-south-1, Polly Kajal, AVP, Guardrails, Location in ap-south-1; Twilio upgraded and a call to an Indian mobile rings the Fire-Boltt with no key press; SES sender verified; all 4 students verified) | Subhash | Thu 9 PM | ⬜ |
 | **G2** First deploy | `cdk deploy` done with `useMocks=true`; outputs pasted below; Cognito test users created; `raasta/runtime` secret filled | Subhash | Thu midnight | ⬜ |
 | **G3** Demo data seeded | `scripts/seed_demo.py` (Rohan) run by Subhash: geofences `home` + `corridor` for `papa` (Lucknow) and `papa-demo` (campus), profiles, responders, memory facts | Rohan → Subhash | Fri 10 AM | ⬜ |
