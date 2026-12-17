@@ -197,7 +197,7 @@ docs/STATUS.md when it passes. Tell me which teammates to notify after each gate
 | U6 | CloudWatch: dashboard `raasta` (already created) + an X-Ray service map screenshot; `python3 scripts/measure_latency.py --api <ApiUrl> --lat <home lat> --lon <home lon>` (✅ written) → `docs/measured-latency.md`. | **G10** |
 | U7 | README "Judge this in 90 seconds" + limitations + AWS table, repo public, submission form, confirm all 4 students verified. | **G11** |
 
-> **Update Thu Dec 17:** Rohan now does all AWS work (U2–U6, gates G1, G2, G3, G9 Amplify, G10 measuring) using two setup guides shared in team chat (Part 1: Steps 1–19, Part 2: Steps 20–29). Subhash keeps: collecting the seed data (walking loops from Sinchana and the family, responder phone numbers; sent to Rohan privately, never in git), the gate board, testing as "the daughter", the README (draft already on main, `TODO(Gx)` markers) and the submission (G11).
+> **Update Thu Dec 17:** Rohan now does all AWS work (U2–U6, gates G1, G2, G3, G9 Amplify, G10 measuring) using two setup guides shared in team chat (Part 1: Steps 1–19, Part 2: Steps 20–29). Subhash keeps: collecting the seed data (walking loops from Sinchana and the family, responder phone numbers; sent to Rohan privately, never in git), the gate board, testing as "the daughter", and the README (draft already on main, `TODO(Gx)` markers). Rohan does the submission (repo public, form, G11).
 
 **U2 commands** (install AWS CLI v2 and `npm i -g aws-cdk` first; `aws configure` with region `ap-south-1`):
 ```bash

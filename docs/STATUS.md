@@ -15,7 +15,7 @@ The owner ticks a gate (✅ + time + note) and pushes. Agents check this file be
 | **G8** Web on live API | All web routes use the deployed API + Cognito; mocks only behind a flag | Sinchana | Sat 12 PM | ⬜ |
 | **G9** Live URL + feature freeze | Amplify URL live; zero-login "Walk Papa" works end to end from a fresh browser | Rohan (Amplify) + Sinchana | Sat 3 PM | ⬜ |
 | **G10** Dusk shoot + latency | Real campus walk filmed; `docs/measured-latency.md` has real numbers | Everyone (Rohan measures) | Sat 6:30 PM | ⬜ |
-| **G11** Submitted | Video < 3 min, README, repo public, form submitted | Subhash (video: Sinchana) | Sun 10 PM | ⬜ |
+| **G11** Submitted | Video < 3 min, README, repo public, form submitted | Rohan (README: Subhash, video: Sinchana) | Sun 10 PM | ⬜ |
 
 ## Deployed values (Rohan fills at G2)
 
