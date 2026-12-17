@@ -8,6 +8,9 @@ Run locally:  USE_MOCKS=true uvicorn raasta.api:app --reload --port 8002
 
 from __future__ import annotations
 
+import base64
+import binascii
+import logging
 import os
 from typing import Literal
 
@@ -19,7 +22,9 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from raasta import mocks, rescue, sim, store
+from raasta import memory, mocks, rescue, sim, speech, store
+
+log = logging.getLogger("raasta.api")
 
 app = FastAPI(title="Raasta API", version="0.1.0")
 app.add_middleware(
@@ -67,6 +72,20 @@ class WithResponder(BaseModel):
 class AdminClose(BaseModel):
     incident_id: str = Field(min_length=1, max_length=128)
     reason: str = Field(min_length=1, max_length=2000)
+
+
+class SaathiQuestion(BaseModel):
+    elder_id: str = Field(default="papa", min_length=1, max_length=64)
+    text: str | None = Field(default=None, max_length=500)
+    audio_s3_key: str | None = Field(default=None, max_length=300)
+    audio_wav_base64: str | None = Field(default=None, max_length=speech.MAX_WAV_BYTES * 4 // 3 + 4)
+    channel: str = Field(default="PWA", pattern=r"^[A-Za-z_]{1,20}$")
+
+
+class MemoryFact(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    topic: str = Field(min_length=1, max_length=40)
+    fact_text: str = Field(min_length=1, max_length=500)
 
 
 @app.get("/health")
@@ -198,9 +217,58 @@ def audit(request: Request, limit: int = 50, elder: str = "papa"):
 
 # ---------------------------------------------------------------- Chaithanya: Saathi, voice, memory, report
 @app.post("/saathi/ask")
-def saathi_ask(body: dict):
-    # TODO(chaithanya): Transcribe (if audio) -> Strands agent (Bedrock + Guardrail) -> Polly -> log question.
-    return _mock_or_todo("saathi_ask.response", "chaithanya")
+def saathi_ask(body: SaathiQuestion, request: Request):
+    if mocks.use_mocks():
+        return mocks.load("saathi_ask.response")
+    _saathi_caller(request, body.elder_id)
+    question = _question_text(body)
+
+    from raasta.agent import saathi  # Strands is slow to import; keep it out of /gps/ping cold starts
+
+    result = saathi.ask(body.elder_id, question, body.channel)
+    if "error" in result:
+        raise HTTPException(503, detail=result)
+    try:
+        audio = {"audio_url": speech.url(speech.say(result["answer_text"]))}
+    except Exception:  # the answer is still true and readable, so return it and say the voice failed
+        log.exception("Polly could not speak the answer")
+        audio = {"audio_url": None, "audio_error": "tts_unavailable"}
+    return {**result, **audio}
+
+
+def _saathi_caller(request: Request, elder_id: str) -> None:
+    """Papa's phone (device key), or family through Cognito."""
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("basic "):
+        sim.device_auth(header)
+        if elder_id != "papa":
+            rescue.fail(403, "FORBIDDEN", "This device belongs to another elder")
+        return
+    rescue.check(elder_id, rescue.identity(request), "ReadMemoryBook", "Elder", elder_id)
+
+
+def _question_text(body: SaathiQuestion) -> str:
+    text = (body.text or "").strip()
+    if sum(map(bool, (text, body.audio_s3_key, body.audio_wav_base64))) != 1:
+        rescue.fail(422, "INVALID_REQUEST", "Send exactly one of text, audio_wav_base64 or audio_s3_key")
+    if text:
+        return text
+    try:
+        if body.audio_s3_key:
+            wav = speech.read_question(body.elder_id, body.audio_s3_key)
+        else:
+            wav = base64.b64decode(body.audio_wav_base64, validate=True)
+        text = speech.transcribe(wav)
+    except (speech.InvalidAudio, binascii.Error) as exc:
+        raise HTTPException(422, detail={"error": "invalid_audio", "reason": str(exc)}) from exc
+    except Exception as exc:
+        log.exception("Transcribe failed")
+        raise HTTPException(
+            503, detail={"error": "stt_unavailable", "reason": "Awaaz abhi samajh nahi aa rahi. Thodi der mein poochiye."}
+        ) from exc
+    if not text:
+        rescue.fail(422, "no_speech", "Awaaz saaf nahi aayi. Phir se boliye.")
+    return text[:500]
 
 
 @app.post("/saathi/callback")
@@ -222,28 +290,38 @@ def push_subscribe(body: dict):
 
 
 @app.get("/memory")
-def memory_list():
-    # TODO(chaithanya): query MEM# rows.
-    return _mock_or_todo("memory_list", "chaithanya")
+def memory_list(request: Request, elder: str = "papa"):
+    if mocks.use_mocks():
+        return mocks.load("memory_list")
+    rescue.check(elder, rescue.identity(request), "ReadMemoryBook", "Elder", elder)
+    return {"items": memory.list_facts(elder)}
 
 
 @app.post("/memory")
-def memory_add(body: dict):
-    # TODO(chaithanya): validate + put MEM# row.
-    return {"ok": True, "fact_id": "mem-new"} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
+def memory_add(body: MemoryFact, request: Request, elder: str = "papa"):
+    if mocks.use_mocks():
+        return {"ok": True, "fact_id": "mem-new"}
+    principal = rescue.identity(request)
+    rescue.check(elder, principal, "EditMemoryBook", "Elder", elder)
+    return {"ok": True, "fact_id": memory.add_fact(elder, body.topic, body.fact_text, principal.id)}
 
 
 @app.delete("/memory/{fact_id}")
-def memory_delete(fact_id: str):
-    return {"ok": True} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
+def memory_delete(fact_id: str, request: Request, elder: str = "papa"):
+    if mocks.use_mocks():
+        return {"ok": True}
+    rescue.check(elder, rescue.identity(request), "EditMemoryBook", "Elder", elder)
+    if not memory.delete_fact(elder, fact_id):
+        rescue.fail(404, "NOT_FOUND", "That fact is not in the Memory Book")
+    return {"ok": True}
 
 
 @app.post("/voice/greeting")
-def voice_greeting():
-    # TODO(chaithanya): presigned S3 PUT for greetings/<elder>/daughter.mp3
-    return (
-        {"upload_url": "https://example.invalid/mock-upload"} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
-    )
+def voice_greeting(request: Request, elder: str = "papa"):
+    if mocks.use_mocks():
+        return {"upload_url": "https://example.invalid/mock-upload"}
+    rescue.check(elder, rescue.identity(request), "EditMemoryBook", "Elder", elder)
+    return {"upload_url": speech.greeting_upload_url(elder)}
 
 
 @app.get("/reports/sundowning")

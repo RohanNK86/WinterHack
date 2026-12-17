@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import secrets
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
+
+from botocore.exceptions import ClientError
 
 from raasta import store
 
 QUESTION_TTL_DAYS = 90
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def list_facts(elder_id: str) -> list[dict]:
@@ -22,6 +26,52 @@ def list_facts(elder_id: str) -> list[dict]:
         }
         for r in store.read_memory_book(elder_id)
     ]
+
+
+def add_fact(elder_id: str, topic: str, fact_text: str, updated_by: str) -> str:
+    fact_id = f"mem-{secrets.token_hex(4)}"
+    store.table().put_item(
+        Item={
+            "PK": store.elder_pk(elder_id),
+            "SK": f"MEM#{fact_id}",
+            "fact_id": fact_id,
+            "topic": topic,
+            "fact_text": fact_text,
+            "updated_by": updated_by,
+            "updated_at": store.now_iso(),
+        }
+    )
+    return fact_id
+
+
+def delete_fact(elder_id: str, fact_id: str) -> bool:
+    """False when there is no such fact."""
+    try:
+        store.table().delete_item(
+            Key={"PK": store.elder_pk(elder_id), "SK": f"MEM#{fact_id}"}, ConditionExpression="attribute_exists(PK)"
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
+    return True
+
+
+def _same_question(row: dict, topic: str, question: str) -> bool:
+    """Same topic is the same worry, however he words it. "other" mixes topics, so there the words must match."""
+    if row["topic"] != topic:
+        return False
+    return topic != "other" or row["question_text"].casefold().split() == question.casefold().split()
+
+
+def asked_today(elder_id: str, topic: str, question: str) -> int:
+    """How many times Papa has asked this since midnight in India."""
+    today = datetime.now(IST).date()
+    return sum(
+        datetime.fromisoformat(row["SK"].removeprefix("Q#")).astimezone(IST).date() == today
+        and _same_question(row, topic, question)
+        for row in store.get_questions(elder_id)
+    )
 
 
 def minutes_from_sunset(profile: dict | None, now: datetime) -> int | None:

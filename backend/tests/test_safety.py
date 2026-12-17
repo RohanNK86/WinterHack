@@ -40,6 +40,13 @@ def test_policies_validate_against_schema():
     assert result.validation_passed, result.errors
 
 
+def test_only_family_edits_the_memory_book():
+    ctx = Context(inside_home=True)
+    assert allowed(PRIYA, "EditMemoryBook", "Elder", ctx) and allowed(ROHIT, "EditMemoryBook", "Elder", ctx)
+    assert not allowed(NEIGHBOUR, "EditMemoryBook", "Elder", ctx)
+    assert not allowed(SAATHI, "EditMemoryBook", "Elder", ctx)
+
+
 # --- 1. location privacy -------------------------------------------------------
 def test_no_one_reads_location_while_home():
     ctx = Context(incident_status="NONE", inside_home=True, notified_responders=["priya"])
