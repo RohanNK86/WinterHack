@@ -45,8 +45,12 @@ class RaastaStack(Stack):
     def __init__(self, scope: Construct, cid: str, **kwargs) -> None:
         super().__init__(scope, cid, **kwargs)
         demo = self.node.try_get_context("demo") in (True, "true")
-        web_origin = self.node.try_get_context("webOrigin") or "http://localhost:3000"
+        web_origin = (self.node.try_get_context("webOrigin") or "http://localhost:3000").rstrip("/")
+        cors_origins = list(dict.fromkeys([web_origin, "http://localhost:3000"]))
         budget_email = self.node.try_get_context("budgetEmail")
+        authz_engine = self.node.try_get_context("authzEngine") or "avp"
+        if authz_engine not in ("local", "avp"):
+            raise ValueError("authzEngine must be local or avp")
 
         # ---------------------------------------------------------------- data
         table = ddb.Table(
@@ -98,25 +102,28 @@ class RaastaStack(Stack):
             restrictions=location.CfnAPIKey.ApiKeyRestrictionsProperty(
                 allow_actions=["geo-maps:GetStaticMap", "geo-maps:GetTile"],
                 allow_resources=[f"arn:aws:geo-maps:{self.region}::provider/default"],
-                allow_referers=[f"{web_origin}/*", "http://localhost:3000/*"],
+                allow_referers=[f"{origin}/*" for origin in cors_origins],
             ),
         )
 
         # ---------------------------------------------------------------- Cedar in Amazon Verified Permissions
-        policy_store = avp.CfnPolicyStore(
-            self, "PolicyStore",
-            validation_settings=avp.CfnPolicyStore.ValidationSettingsProperty(mode="OFF"),  # schema validated in CI (tests/test_safety.py)
-            description="Raasta ConsentGuard: same policies as policies/*.cedar",
-        )
-        for f in sorted(POLICY_DIR.glob("*.cedar")):
-            statement = re.sub(r"^@id\([^)]*\)\s*$", "", f.read_text(), flags=re.M)  # AVP keeps ids as policy ids
-            avp.CfnPolicy(
-                self, f"Policy{f.stem.split('_')[0]}",
-                policy_store_id=policy_store.attr_policy_store_id,
-                definition=avp.CfnPolicy.PolicyDefinitionProperty(
-                    static=avp.CfnPolicy.StaticPolicyDefinitionProperty(statement=statement, description=f.stem),
-                ),
+        # Free-plan deployments use the same Cedar files through cedarpy inside Lambda.
+        policy_store = None
+        if authz_engine == "avp":
+            policy_store = avp.CfnPolicyStore(
+                self, "PolicyStore",
+                validation_settings=avp.CfnPolicyStore.ValidationSettingsProperty(mode="OFF"),  # validated in CI
+                description="Raasta ConsentGuard: same policies as policies/*.cedar",
             )
+            for f in sorted(POLICY_DIR.glob("*.cedar")):
+                statement = re.sub(r"^@id\([^)]*\)\s*$", "", f.read_text(), flags=re.M)
+                avp.CfnPolicy(
+                    self, f"Policy{f.stem.split('_')[0]}",
+                    policy_store_id=policy_store.attr_policy_store_id,
+                    definition=avp.CfnPolicy.PolicyDefinitionProperty(
+                        static=avp.CfnPolicy.StaticPolicyDefinitionProperty(statement=statement, description=f.stem),
+                    ),
+                )
 
         # ---------------------------------------------------------------- Bedrock Guardrail for Saathi
         guardrail = bedrock.CfnGuardrail(
@@ -160,8 +167,7 @@ class RaastaStack(Stack):
             "AUDIO_BUCKET": audio.bucket_name,
             "SNS_TOPIC_ARN": alerts.topic_arn,
             "SECRETS_ID": runtime_secret.secret_name,
-            "AVP_POLICY_STORE_ID": policy_store.attr_policy_store_id,
-            "AUTHZ_ENGINE": self.node.try_get_context("authzEngine") or "avp",
+            "AUTHZ_ENGINE": authz_engine,
             "BEDROCK_MODEL_ID": self.node.try_get_context("bedrockModelId") or "global.amazon.nova-2-lite-v1:0",
             "BEDROCK_GUARDRAIL_ID": guardrail.attr_guardrail_id,
             "BEDROCK_GUARDRAIL_VERSION": "DRAFT",
@@ -171,11 +177,13 @@ class RaastaStack(Stack):
             "VOICE_FAKE": str(self.node.try_get_context("voiceFake") or "true").lower(),
             "PUSH_FAKE": str(self.node.try_get_context("pushFake") or "true").lower(),
             "USE_MOCKS": self.node.try_get_context("useMocks") or "false",
-            "CORS_ORIGINS": f"{web_origin},http://localhost:3000",
+            "CORS_ORIGINS": ",".join(cors_origins),
             "RAASTA_POLICY_DIR": "/var/task/policies",
             "RAASTA_MOCK_DIR": "/var/task/contracts/mocks",
             "POWERTOOLS_SERVICE_NAME": "raasta",
         }
+        if policy_store is not None:
+            env["AVP_POLICY_STORE_ID"] = policy_store.attr_policy_store_id
         code = lambda_.Code.from_asset(str(LAMBDA_BUILD))
 
         def fn(name: str, handler: str, timeout: int = 29, memory: int = 512) -> lambda_.Function:
@@ -201,9 +209,10 @@ class RaastaStack(Stack):
             runtime_secret.grant_read(f)
             alerts.grant_publish(f)
             bus.grant_put_events_to(f)
-            f.add_to_role_policy(iam.PolicyStatement(
-                actions=["verifiedpermissions:IsAuthorized"],
-                resources=[policy_store.attr_arn]))
+            if policy_store is not None:
+                f.add_to_role_policy(iam.PolicyStatement(
+                    actions=["verifiedpermissions:IsAuthorized"],
+                    resources=[policy_store.attr_arn]))
             f.add_to_role_policy(iam.PolicyStatement(
                 actions=["geo:BatchUpdateDevicePosition", "geo:GetDevicePosition", "geo:GetDevicePositionHistory",
                          "geo:BatchEvaluateGeofences", "geo:GetGeofence", "geo:PutGeofence", "geo:ListGeofences",
@@ -293,7 +302,7 @@ class RaastaStack(Stack):
         http = apigw.HttpApi(
             self, "HttpApi", api_name="raasta",
             cors_preflight=apigw.CorsPreflightOptions(
-                allow_origins=[web_origin, "http://localhost:3000"],
+                allow_origins=cors_origins,
                 allow_methods=[apigw.CorsHttpMethod.ANY], allow_headers=["authorization", "content-type"]),
             default_authorizer=jwt, default_integration=integ,
         )
@@ -303,9 +312,17 @@ class RaastaStack(Stack):
             ("/saathi/ask", apigw.HttpMethod.POST), ("/push/subscribe", apigw.HttpMethod.POST), ("/saathi/callback", apigw.HttpMethod.POST),
             ("/twilio/voice/{flow}", apigw.HttpMethod.POST),
         ]
+        simulator_routes = []
         for path, method in public_routes:  # these check a device key / Twilio signature in code
-            http.add_routes(path=path, methods=[method], integration=integ, authorizer=apigw.HttpNoneAuthorizer())
+            created_routes = http.add_routes(
+                path=path, methods=[method], integration=integ, authorizer=apigw.HttpNoneAuthorizer()
+            )
+            if path == "/sim/ping":
+                simulator_routes.extend(created_routes)
         stage = http.default_stage.node.default_child
+        # RouteSettings uses a literal key, so CloudFormation cannot infer this dependency.
+        # API Gateway requires the route to exist before applying its stage throttle.
+        stage.node.add_dependency(*simulator_routes)
         stage.add_property_override("DefaultRouteSettings", {"ThrottlingBurstLimit": 20, "ThrottlingRateLimit": 10})
         stage.add_property_override("RouteSettings", {"POST /sim/ping": {"ThrottlingBurstLimit": 5, "ThrottlingRateLimit": 5}})
 
@@ -330,10 +347,13 @@ class RaastaStack(Stack):
                     subscribers=[budgets.CfnBudget.SubscriberProperty(address=budget_email, subscription_type="EMAIL")])])
 
         # ---------------------------------------------------------------- outputs -> docs/STATUS.md
-        for k, v in {
+        outputs = {
             "ApiUrl": http.api_endpoint, "UserPoolId": pool.user_pool_id, "UserPoolClientId": web_client.user_pool_client_id,
             "TableName": table.table_name, "AudioBucket": audio.bucket_name, "StateMachineArn": machine.state_machine_arn,
-            "PolicyStoreId": policy_store.attr_policy_store_id, "GuardrailId": guardrail.attr_guardrail_id,
+            "AuthzEngine": authz_engine, "GuardrailId": guardrail.attr_guardrail_id,
             "MapsApiKeyName": maps_key.key_name, "TrackerName": tracker.tracker_name, "EventBus": bus.event_bus_name,
-        }.items():
+        }
+        if policy_store is not None:
+            outputs["PolicyStoreId"] = policy_store.attr_policy_store_id
+        for k, v in outputs.items():
             CfnOutput(self, f"Out{k}", value=v, key=k)
