@@ -20,9 +20,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from mangum import Mangum
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from raasta import memory, mocks, rescue, sim, speech, store
+from raasta import memory, mocks, push, rescue, sim, speech, store
 
 log = logging.getLogger("raasta.api")
 
@@ -80,6 +80,16 @@ class SaathiQuestion(BaseModel):
     audio_s3_key: str | None = Field(default=None, max_length=300)
     audio_wav_base64: str | None = Field(default=None, max_length=speech.MAX_WAV_BYTES * 4 // 3 + 4)
     channel: str = Field(default="PWA", pattern=r"^[A-Za-z_]{1,20}$")
+
+
+class PushSubscribe(BaseModel):
+    subscription: dict
+    who: str | None = None   # optional and never trusted: the login decides who this device belongs to
+
+    @field_validator("subscription")
+    @classmethod
+    def known_push_service(cls, value):
+        return push.check_subscription(value)
 
 
 class MemoryFact(BaseModel):
@@ -284,9 +294,26 @@ async def twilio_voice(flow: str, request: Request):
 
 
 @app.post("/push/subscribe")
-def push_subscribe(body: dict):
-    # TODO(chaithanya): store PUSH#<who>#<hash>; device key for papa, JWT for family.
-    return {"ok": True} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
+def push_subscribe(body: PushSubscribe, request: Request):
+    """Papa's phone only. API Gateway does not check logins on this path, so it cannot serve family."""
+    if mocks.use_mocks():
+        return {"ok": True}
+    sim.device_auth(request.headers.get("authorization"))
+    if body.who not in (None, push.PAPA):
+        rescue.fail(403, "FORBIDDEN", "Family devices use /push/subscribe/family")
+    push.subscribe("papa", push.PAPA, body.subscription)
+    return {"ok": True}
+
+
+@app.post("/push/subscribe/family")
+def push_subscribe_family(body: PushSubscribe, request: Request, elder: str = "papa"):
+    if mocks.use_mocks():
+        return {"ok": True}
+    principal = rescue.identity(request)
+    if not principal.roles or principal.id == push.PAPA or "#" in principal.id:
+        rescue.fail(403, "FORBIDDEN", "Only family, neighbours and guards can receive alerts")
+    push.subscribe(elder, principal.id, body.subscription)
+    return {"ok": True}
 
 
 @app.get("/memory")

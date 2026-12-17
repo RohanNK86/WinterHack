@@ -18,12 +18,15 @@ Base URL: `https://<api-id>.execute-api.ap-south-1.amazonaws.com` (Subhash posts
 | `POST /saathi/ask` | device key or Cognito | Saathi PWA, Twilio callback flow | Chaithanya | `saathi_ask.request.json` → `saathi_ask.response.json`. Send exactly one of `text`, `audio_wav_base64` (what the PWA uses) or `audio_s3_key` (under `questions/<elder_id>/`). Audio is **16-bit mono PCM WAV, 8–48 kHz, ≤ 15 s** (Transcribe cannot read browser WebM). 422 `no_speech` / `invalid_audio`; 503 `llm_unavailable` / `stt_unavailable`. If only the voice fails: 200 with `audio_url: null` and optional `audio_error: "tts_unavailable"`; show `answer_text`. |
 | `POST /saathi/callback` | device key | Saathi PWA "call me" button | Chaithanya | `{elder_id}` → `{ok, call_sid}`. Twilio rings Papa's phone → answered on the watch. |
 | `POST /twilio/voice/{flow}` | Twilio signature check | Twilio webhooks | Chaithanya | Returns TwiML. Flows: `ask-papa`, `saathi`, `responder`. |
-| `POST /push/subscribe` | device key (Papa's PWA) or Cognito (family) | Saathi PWA, family web | Chaithanya | `{subscription: <PushSubscription JSON>, who: "papa"\|<user>}` → `{ok}`. Stored as `PUSH#<who>#<hash>`. Wrist nudges and family alerts go out as Web Push. |
+| `POST /push/subscribe` | device key | Saathi PWA (Papa) | Chaithanya | `{subscription: <PushSubscription JSON>, who?: "papa"}` → `{ok}`. Stored as `PUSH#papa#<hash>`. |
+| `POST /push/subscribe/family` | Cognito JWT | Family, neighbour, guard web | Chaithanya | `{subscription}` → `{ok}`. Stored as `PUSH#<user>#<hash>`; the user comes from the login, never the body. Separate path because API Gateway does not check logins on `/push/subscribe`. |
 | `GET /memory` · `POST /memory` · `DELETE /memory/{fact_id}` | Cognito JWT (family) | Family web | Chaithanya | → `memory_list.json`; POST `{topic, fact_text}` → `{ok, fact_id}`. Cedar `ReadMemoryBook` / `EditMemoryBook` (family only). |
 | `POST /voice/greeting` | Cognito JWT (family) | Family web | Chaithanya | → `{upload_url}` presigned S3 PUT for the daughter's recorded greeting. PUT a WAV with header `Content-Type: audio/wav`. |
 | `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json` |
 | `GET /audit?limit=50` | Cognito JWT (familyadmin) | Family web | Rohan | → `{items:[{at, principal, action, decision, policy, reason}]}` |
 | `GET /health` | none | Subhash / CI | Rohan | → `{ok, version, authz_engine, region}` |
+
+**Web Push payload** (service worker `push` event, `event.data.json()`): `{"kind": "wrist_nudge" | "family_alert", "title", "body", "url"}`. `url` is a path on our web origin to open on tap. Subscribe with `applicationServerKey` = `vapid_public` from the `raasta/runtime` secret (public, safe in `NEXT_PUBLIC_VAPID_PUBLIC_KEY`).
 
 Errors: `{"error": "CODE", "reason": "human sentence"}`. 403 bodies name the Cedar policy that decided.
 
