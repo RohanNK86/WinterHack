@@ -1,0 +1,25 @@
+// Raasta authorization schema. Loaded by tests (cedarpy) and by Amazon Verified Permissions.
+entity Role;
+entity Responder in [Role];
+entity Agent;
+entity System;
+entity Elder;
+entity Incident;
+
+type IncidentContext = {
+  incident_status: String,           // NONE | ACTIVE_OUTSIDE_HOME | WITH_RESPONDER | CLOSED
+  inside_home: Bool,                 // confirmed by Location Service, never by a request body
+  notified_responders: Set<Responder>,
+  proof_source?: String,             // only the geofence handler ever sets LOCATION_HOME_ENTER_CONFIRMED
+  responder_distance_m?: Long,       // responder phone <-> Papa's last fix
+  reason_given?: Bool,
+};
+
+action ReadLiveLocation appliesTo { principal: [Responder, Agent], resource: [Elder], context: IncidentContext };
+action CloseIncident appliesTo { principal: [System, Responder, Agent], resource: [Incident], context: IncidentContext };
+action CloseIncidentWithReason appliesTo { principal: [Responder, Agent], resource: [Incident], context: IncidentContext };
+action MarkWithResponder appliesTo { principal: [Responder], resource: [Incident], context: IncidentContext };
+action NotifyFamily appliesTo { principal: [System, Agent], resource: [Incident], context: IncidentContext };
+action ReadMemoryBook appliesTo { principal: [Agent, Responder], resource: [Elder], context: IncidentContext };
+action GetDirectionsHome appliesTo { principal: [Agent], resource: [Elder], context: IncidentContext };
+action LogQuestion appliesTo { principal: [Agent], resource: [Elder], context: IncidentContext };

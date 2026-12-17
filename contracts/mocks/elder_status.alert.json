@@ -1,0 +1,17 @@
+{
+  "elder_id": "papa", "display_name": "Papa", "state": "ALERT", "risk_budget": 0,
+  "weather": { "temp_c": 7.0, "visibility_m": 300, "sunset_local": "17:21", "minutes_to_sunset": -24 },
+  "last_walk": { "started_at": "2026-12-17T17:02:00+05:30", "returned_at": null, "duration_min": null },
+  "phone": { "battery_pct": 41, "last_ping_at": "2026-12-17T17:45:02+05:30" },
+  "incident": {
+    "incident_id": "inc-20261217-1745", "status": "ACTIVE_OUTSIDE_HOME", "stage": "NEIGHBOUR",
+    "opened_at": "2026-12-17T17:39:30+05:30", "notified": ["priya", "sharma-ji"],
+    "timeline": [
+      { "at": "2026-12-17T17:33:10+05:30", "event": "NUDGE_SENT", "detail": "Wrist: \"Papa, andhera ho gaya hai. Ghar chaliye.\"" },
+      { "at": "2026-12-17T17:36:40+05:30", "event": "ASK_PAPA_CALL", "detail": "Rang on wrist, answered 14 s. Papa: \"haan theek hoon\". Not proof; still outside." },
+      { "at": "2026-12-17T17:39:30+05:30", "event": "ESCALATED", "detail": "Priya called + SMS. No answer in 60 s." },
+      { "at": "2026-12-17T17:40:35+05:30", "event": "ESCALATED", "detail": "Sharma-ji (neighbour) called + SMS." }
+    ]
+  },
+  "location": "Use GET /elder/location (Cedar-gated)"
+}

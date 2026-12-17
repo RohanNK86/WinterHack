@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+backend/build/
+# CDK
+infra/cdk.out/
+infra/.venv/
+# Node / Next
+node_modules/
+web/.next/
+web/out/
+# Secrets & local env
+.env
+.env.*
+!.env.example
+secret.json
+*.pem
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

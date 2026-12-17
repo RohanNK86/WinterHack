@@ -1,0 +1,8 @@
+{
+  "elder_id": "papa", "week_start": "2026-12-14", "total_questions": 31,
+  "top_questions": [ { "topic": "family_visit", "example": "Priya kab aayegi?", "count": 11 }, { "topic": "time", "example": "Abhi kitne baje hain?", "count": 8 } ],
+  "by_minutes_from_sunset": [ { "bucket": "-120..-60", "count": 2 }, { "bucket": "-60..0", "count": 5 }, { "bucket": "0..40", "count": 17 }, { "bucket": "40..120", "count": 7 } ],
+  "peak_window_local": "17:15-18:00",
+  "suggestions": [ "Start the walk at 4:15 PM so he is home before sunset (17:21).", "Lights on at 17:10.", "A call from Priya around 17:30 may reduce repeat questions." ],
+  "disclaimer": "A pattern to show his doctor, not a diagnosis."
+}

@@ -1,0 +1,5 @@
+{ "items": [
+  { "fact_id": "mem-visit-priya", "topic": "family_visit", "fact_text": "Priya Shanivaar (Saturday) subah 10 baje aayegi.", "updated_by": "priya", "updated_at": "2026-12-16T21:10:00+05:30" },
+  { "fact_id": "mem-meds-evening", "topic": "medicine", "fact_text": "Shaam ki dawai 8 baje, khaane ke baad.", "updated_by": "priya", "updated_at": "2026-12-15T09:00:00+05:30" },
+  { "fact_id": "mem-home", "topic": "home", "fact_text": "Ghar: B-12, Mahanagar, Lucknow. Neeli gate, neem ka ped.", "updated_by": "rohit", "updated_at": "2026-12-10T19:00:00+05:30" }
+] }

@@ -1,0 +1,100 @@
+{
+  "Comment": "Raasta escalation ladder. Every stage waits on a task token stored on the incident. Only HOME (debounced Location Service ENTER) or ADMIN_CLOSED ends it. Papa saying he is fine is not an outcome.",
+  "StartAt": "AskPapa",
+  "States": {
+    "AskPapa": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "ASK_PAPA", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${AskPapaTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Daughter" } ],
+      "Next": "AfterAskPapa"
+    },
+    "AfterAskPapa": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Daughter" },
+
+    "Daughter": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "DAUGHTER", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${StageTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Neighbour" } ],
+      "Next": "AfterDaughter"
+    },
+    "AfterDaughter": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" },
+      { "Variable": "$.result.outcome", "StringEquals": "ACCEPT", "Next": "DaughterOnTheWay" } ], "Default": "Neighbour" },
+    "DaughterOnTheWay": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "DAUGHTER_ON_THE_WAY", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${OnTheWayTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Neighbour" } ],
+      "Next": "AfterOnTheWay"
+    },
+    "AfterOnTheWay": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Neighbour" },
+
+    "Neighbour": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "NEIGHBOUR", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${StageTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Guard" } ],
+      "Next": "AfterNeighbour"
+    },
+    "AfterNeighbour": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Guard" },
+
+    "Guard": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "GUARD", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${StageTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Everyone" } ],
+      "Next": "AfterGuard"
+    },
+    "AfterGuard": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Everyone" },
+
+    "Everyone": {
+      "Type": "Task",
+      "Comment": "Failsafe: page everyone, show 112, repeat until HOME.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "EVERYONE", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": ${RepeatTimeout},
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Everyone" } ],
+      "Next": "AfterEveryone"
+    },
+    "AfterEveryone": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Everyone" },
+
+    "WaitWithResponder": {
+      "Type": "Task",
+      "Comment": "Someone is physically with Papa. Paging stops; the incident stays open until HOME or a family admin closes with a reason.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "WITH_RESPONDER", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
+      "TimeoutSeconds": 21600,
+      "ResultPath": "$.result",
+      "Catch": [ { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.timeout", "Next": "Everyone" } ],
+      "Next": "AfterWithResponder"
+    },
+    "AfterWithResponder": { "Type": "Choice", "Choices": [
+      { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
+      { "Variable": "$.result.outcome", "StringEquals": "ADMIN_CLOSED", "Next": "Closed" } ], "Default": "WaitWithResponder" },
+
+    "Closed": { "Type": "Succeed" }
+  }
+}

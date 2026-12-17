@@ -1,0 +1,85 @@
+# Raasta contract (locked Day 1)
+
+Everyone codes against this file and `contracts/mocks/`. **Change it only by PR, and tag every owner listed in the table.** If you need a new field, add it as optional so nobody breaks.
+
+Base URL: `https://<api-id>.execute-api.ap-south-1.amazonaws.com` (Subhash posts the real value in `docs/STATUS.md` at gate **G2**). Local: `http://localhost:8002`.
+
+## 1. HTTP API (API Gateway HTTP API → one FastAPI Lambda via Mangum)
+
+| Method & path | Auth | Caller | Owner | Request → Response (mock file) |
+|---|---|---|---|---|
+| `POST /gps/ping` | HTTP Basic (device key, Secrets Manager) | OwnTracks on Papa's phone | Rohan | OwnTracks JSON `gps_ping.request.json` → `[]` (OwnTracks requires a JSON array). Forwards to Location Service `BatchUpdateDevicePosition`, updates risk budget, fires actions. |
+| `POST /sim/ping` | none, throttled 5 rps, elder fixed to `papa-demo` | "Walk Papa" simulator | Rohan | `{lat, lon, tst}` → `gps_ping.sim.response.json`. Same code path as `/gps/ping`, different device id. |
+| `GET /elder/status` | Cognito JWT | Family web | Rohan | → `elder_status.home.json` / `elder_status.alert.json`. Never contains coordinates. |
+| `GET /elder/location` | Cognito JWT | Rescue map | Rohan (Cedar call: Chaithanya) | → `elder_location.live.json` (200) or `elder_location.forbidden.json` (403). Cedar `ReadLiveLocation`. Includes reverse-geocoded place (Location Places) and walking route home (Location Routes). |
+| `POST /incident/respond` | Cognito JWT | Family / neighbour / guard | Rohan | `incident_respond.request.json` (`ACCEPT` \| `DECLINE`) → `{ok:true}`. Sends Step Functions task success with `outcome`. **Never closes an incident.** |
+| `POST /incident/with-responder` | Cognito JWT | Responder at Papa's side | Rohan | `incident_with_responder.request.json` → `{ok, status:"WITH_RESPONDER"}` or 403. Cedar `MarkWithResponder` (≤ 50 m). Stops the ladder. |
+| `POST /incident/admin-close` | Cognito JWT, group `familyadmin` | Family admin | Rohan | `incident_admin_close.request.json` → `{ok}` or 403. Cedar `CloseIncidentWithReason`; reason stored in audit. |
+| `POST /saathi/ask` | device key or Cognito | Saathi PWA, Twilio callback flow | Chaithanya | `saathi_ask.request.json` → `saathi_ask.response.json` |
+| `POST /saathi/callback` | device key | Saathi PWA "call me" button | Chaithanya | `{elder_id}` → `{ok, call_sid}`. Twilio rings Papa's phone → answered on the watch. |
+| `POST /twilio/voice/{flow}` | Twilio signature check | Twilio webhooks | Chaithanya | Returns TwiML. Flows: `ask-papa`, `saathi`, `responder`. |
+| `POST /push/subscribe` | device key (Papa's PWA) or Cognito (family) | Saathi PWA, family web | Chaithanya | `{subscription: <PushSubscription JSON>, who: "papa"\|<user>}` → `{ok}`. Stored as `PUSH#<who>#<hash>`. Wrist nudges and family alerts go out as Web Push. |
+| `GET /memory` · `POST /memory` · `DELETE /memory/{fact_id}` | Cognito JWT (family) | Family web | Chaithanya | → `memory_list.json`; POST `{topic, fact_text}` |
+| `POST /voice/greeting` | Cognito JWT (family) | Family web | Chaithanya | → `{upload_url}` presigned S3 PUT for the daughter's recorded greeting |
+| `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json` |
+| `GET /audit?limit=50` | Cognito JWT (familyadmin) | Family web | Rohan | → `{items:[{at, principal, action, decision, policy, reason}]}` |
+| `GET /health` | none | Subhash / CI | Rohan | → `{ok, version, authz_engine, region}` |
+
+Errors: `{"error": "CODE", "reason": "human sentence"}`. 403 bodies name the Cedar policy that decided.
+
+## 2. Events
+
+### Location Service → EventBridge (AWS-defined; we consume)
+`source = aws.geo`, `detail-type = Location Geofence Event`, `detail.EventType = ENTER | EXIT`, `detail.GeofenceId = home | corridor`, `detail.DeviceId`, `detail.SampleTime`, `detail.Position = [lon, lat]`.
+Handler: `raasta.handlers.geofence_event` (Rohan).
+
+- `EXIT home` → start walk (`walk_started_at`), budget = 100.
+- `ENTER home` → do **not** close yet: set `home_enter_pending_at`. Close only when the next ping ≥ 60 s later is still inside home (debounce). Then the handler (principal `System::"geofence-handler"`) asks Cedar `CloseIncident` with `proof_source = LOCATION_HOME_ENTER_CONFIRMED` and sends task success `{outcome:"HOME"}`.
+- `EXIT/ENTER corridor` → `inside_corridor` flag.
+
+### Raasta custom events (bus `raasta`)
+| detail-type | detail | Producer | Consumer |
+|---|---|---|---|
+| `Raasta.RiskAction` | `{elder_id, action: NUDGE\|ASK_PAPA\|ESCALATE, budget, walk_id}` | risk engine in `/gps/ping` (Rohan) | NUDGE → push notification (Chaithanya); ASK_PAPA → starts the escalation state machine (Rohan) |
+| `Raasta.IncidentClosed` | `{incident_id, closed_by, proof_source}` | geofence handler | web push "Papa is home" |
+
+### Step Functions `raasta-escalation` (Rohan)
+Input `{incident_id, elder_id}`. Every stage is a `lambda:invoke.waitForTaskToken` on `escalation_notify` with `{stage, incident_id, token}`; the Lambda stores the token on the incident (`current_task_token`) and pages. Whoever resumes the run sends `SendTaskSuccess(token, {"outcome": ...})`:
+
+| outcome | sent by | next |
+|---|---|---|
+| `HOME` | geofence handler (debounced ENTER) | `Closed` |
+| `WITH_RESPONDER` | `/incident/with-responder` | `WaitWithResponder` (token task; ends on `HOME` or `ADMIN_CLOSED`) |
+| `DECLINE` | `/incident/respond` | next stage |
+| `ACCEPT` | `/incident/respond` | stay on stage, timeout extended once (responder is on the way) |
+| *(timeout)* | Step Functions | next stage |
+
+Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (repeats every 5 min until HOME). Papa answering the call is **logged, not an outcome**. Demo timeouts 45 s, real 180 s (`-c demo=true`).
+
+## 3. DynamoDB `RaastaTable` (PK, SK; GSI1 = GSI1PK, GSI1SK)
+
+| Entity | PK | SK | Attributes |
+|---|---|---|---|
+| Elder profile + live state | `ELDER#<id>` | `PROFILE` | `display_name, home_geofence_id, corridor_geofence_id, usual_walk_min, risk_budget, walk_started_at, inside_home, inside_corridor, home_enter_pending_at, last_ping_at, battery_pct, last_lat, last_lon, weather{temp_c, visibility_m, sunset_utc}, nudge_sent, ask_sent, active_incident_id` |
+| Responder | `ELDER#<id>` | `RESP#<order>#<user>` | `name, phone_e164, role (daughter\|son\|neighbour\|guard), cognito_sub` |
+| Memory fact | `ELDER#<id>` | `MEM#<fact_id>` | `topic, fact_text, updated_by, updated_at` |
+| Incident | `ELDER#<id>` | `INC#<incident_id>` | `status, stage, current_task_token, execution_arn, notified[], opened_at, closed_at, closed_by, proof_source, reason, timeline[]`; GSI1PK=`INC_STATUS#<status>` |
+| Question log | `ELDER#<id>` | `Q#<iso_ts>` | `question_text, topic, minutes_from_sunset, answer_fact_id, channel`; TTL 90 d |
+| Audit | `ELDER#<id>` | `AUDIT#<iso_ts>#<rand>` | `principal, action, resource, decision, policy_ids, engine, context_digest`; TTL 365 d |
+| Push subscription | `ELDER#<id>` | `PUSH#<who>#<hash>` | `subscription, created_at` |
+| Ping (raw) | `ELDER#<id>` | `PING#<iso_ts>` | `lat, lon, acc, batt`; TTL 7 d |
+
+## 4. Python interfaces between owners (already stubbed, fake mode by default)
+
+| Module | Functions | Owner | Called by |
+|---|---|---|---|
+| `raasta.store` | `get_profile, update_profile, write_audit` (add more here) | Rohan | everyone |
+| `raasta.authz` | `authorize(principal, action, resource_type, resource_id, Context)` | done (Chaithanya maintains) | everyone |
+| `raasta.risk` | `drain_per_min, step, action_for` | done (Chaithanya maintains) | Rohan's `/gps/ping` |
+| `raasta.voice` | `call_papa(elder_id, incident_id, flow)`, `call_responder(elder_id, incident_id, responder, stage)` | Chaithanya | Rohan's `escalation_notify` |
+| `raasta.push` | `wrist_nudge(elder_id, text_hi)`, `family_alert(elder_id, user_ids, title, body, url)` | Chaithanya | Rohan's `/gps/ping` and `escalation_notify` |
+
+`VOICE_FAKE=true` / `PUSH_FAKE=true` make voice and push log instead of calling out, so escalation can be finished before Twilio works.
+
+## 5. Environment variables (set by CDK; local values in `backend/.env.example`)
+`TABLE_NAME, TRACKER_NAME, GEOFENCE_COLLECTION, PLACE_INDEX, ROUTE_CALCULATOR, EVENT_BUS, STATE_MACHINE_ARN, AUDIO_BUCKET, SNS_TOPIC_ARN, SECRETS_ID, AVP_POLICY_STORE_ID, AUTHZ_ENGINE (local|avp), BEDROCK_MODEL_ID, BEDROCK_GUARDRAIL_ID, BEDROCK_GUARDRAIL_VERSION, POLLY_VOICE (Kajal), TRANSCRIBE_LANG (hi-IN), DEMO_MODE, PUBLIC_BASE_URL, VOICE_FAKE, PUSH_FAKE`

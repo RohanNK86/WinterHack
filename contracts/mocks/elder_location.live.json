@@ -1,0 +1,7 @@
+{
+  "elder_id": "papa", "lat": 26.8512, "lon": 80.9381, "accuracy_m": 9, "at": "2026-12-17T17:45:02+05:30",
+  "place": "Aminabad Market, Lucknow", "heading_from_home_m": 1420,
+  "route_home": { "distance_m": 1510, "duration_min": 21,
+    "geometry": [[80.9381, 26.8512], [80.9402, 26.8499], [80.9440, 26.8481], [80.9462, 26.8467]] },
+  "policy": "responder-live-location"
+}

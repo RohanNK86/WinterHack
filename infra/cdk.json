@@ -1,0 +1,10 @@
+{
+  "app": "python3 app.py",
+  "context": {
+    "region": "ap-south-1",
+    "demo": "true",
+    "authzEngine": "avp",
+    "bedrockModelId": "global.amazon.nova-2-lite-v1:0",
+    "webOrigin": "http://localhost:3000"
+  }
+}
