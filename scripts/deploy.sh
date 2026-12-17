@@ -4,6 +4,7 @@
 #   ./scripts/deploy.sh                       # first deploy: mock API (web can start at once)
 #   ./scripts/deploy.sh --live                # real backend (after G4)
 #   ./scripts/deploy.sh --live --web https://main.xxxx.amplifyapp.com   # after Amplify (G9)
+#   ./scripts/deploy.sh --live -c voiceFake=false -c pushFake=false      # real calls/push (after G5)
 #   extra flags go straight to cdk, e.g. -c bedrockModelId=... -c budgetEmail=you@x.com
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,7 +30,8 @@ cd "$ROOT/infra"
 source .venv/bin/activate
 ARGS=(-c "region=$REGION" -c "useMocks=$MOCKS")
 [[ -n "$WEB" ]] && ARGS+=(-c "webOrigin=$WEB")
-cdk deploy Raasta --require-approval never --outputs-file "$ROOT/infra/outputs.json" "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
+CDK=(cdk); command -v cdk >/dev/null || CDK=(npx -y aws-cdk@2)
+"${CDK[@]}" deploy Raasta --require-approval never --outputs-file "$ROOT/infra/outputs.json" "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
 
 echo "== values for docs/STATUS.md"
 python3 - "$ROOT/infra/outputs.json" <<'PY'
