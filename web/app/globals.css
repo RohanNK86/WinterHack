@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+/* Raasta: calm and warm. Large type, high contrast, nothing flashes except a real alert. */
+:root {
+  --paper: #fbf6ee;
+  --card: #ffffff;
+  --ink: #2b2118;
+  --muted: #6f5f50;
+  --line: #e8dccb;
+  --saffron: #c2621a;
+  --saffron-soft: #fbe7d3;
+  --leaf: #2f7a4f;
+  --leaf-soft: #e1f1e6;
+  --amber: #9a6a00;
+  --amber-soft: #fdf1cf;
+  --alert: #b3261e;
+  --alert-soft: #fde4e1;
+  --night: #233047;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-saffron: var(--saffron);
+  --color-saffron-soft: var(--saffron-soft);
+  --color-leaf: var(--leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-alert: var(--alert);
+  --color-alert-soft: var(--alert-soft);
+  --color-night: var(--night);
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+html {
+  font-size: 18px;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+/* Hindi line under an English label. */
+.hi {
+  display: block;
+  font-size: 0.85em;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.btn .hi,
+.text-white .hi {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.9rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: filter 0.15s;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--saffron);
+  outline-offset: 2px;
+}
+.btn-primary {
+  background: var(--saffron);
+  color: #fff;
+}
+.btn-quiet {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn-leaf {
+  background: var(--leaf);
+  color: #fff;
+}
+.btn-alert {
+  background: var(--alert);
+  color: #fff;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.maplibregl-map {
+  font-family: var(--font-sans);
+}

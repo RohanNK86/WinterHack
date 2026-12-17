@@ -1,0 +1,49 @@
+{
+  "_note": "papa-demo walking loop around the MSRIT campus, Bengaluru. [longitude, latitude]; the first point is home. APPROXIMATE until S5: walk the real loop with OwnTracks, replace these points, run `npm run walks` in web/, and send the same array to Rohan for scripts/seed_demo.py (elders.papa-demo.loop).",
+  "elder_id": "papa-demo",
+  "measured": false,
+  "perimeter_m": 1694,
+  "usual_walk_min": 35,
+  "loop": [
+    [
+      77.565,
+      13.03055
+    ],
+    [
+      77.566383,
+      13.030909
+    ],
+    [
+      77.568043,
+      13.031089
+    ],
+    [
+      77.569334,
+      13.031628
+    ],
+    [
+      77.56961,
+      13.033245
+    ],
+    [
+      77.568873,
+      13.034503
+    ],
+    [
+      77.567213,
+      13.034772
+    ],
+    [
+      77.565553,
+      13.034323
+    ],
+    [
+      77.564447,
+      13.033245
+    ],
+    [
+      77.564262,
+      13.031808
+    ]
+  ]
+}
