@@ -9,6 +9,106 @@ ENTER/EXIT corridor -> inside_corridor flag.
 This is the ONLY module allowed to use raasta.authz.HOME_ENTER_CONFIRMED (tests/test_safety_code.py greps for it).
 """
 
+from raasta import authz, store
+
 
 def handler(event, context):
-    raise NotImplementedError("TODO(rohan)")
+    if event.get("signal_tick"):
+        from raasta.sim import tick_silent
+
+        return tick_silent("papa")
+    with store.elder_lock(event["detail"]["DeviceId"]):
+        return apply_event(event, context)
+
+
+def apply_event(event, context):
+    from raasta.sim import iso, timestamp
+
+    detail = event["detail"]
+    elder = detail["DeviceId"]
+    profile = store.get_profile(elder)
+    if not profile:
+        return
+    fence = detail["GeofenceId"]
+    kind = next((k for k in ("home", "corridor") if fence in (k, f"{elder}-{k}")), None)
+    if not kind or detail["EventType"] not in ("ENTER", "EXIT"):
+        return
+    at = timestamp(detail["SampleTime"])
+    previous = profile.get(f"{kind}_event_at")
+    if previous and timestamp(previous) >= at:
+        return
+    entering = detail["EventType"] == "ENTER"
+    fields = {f"{kind}_event_at": iso(at)}
+    if kind == "corridor":
+        fields["inside_corridor"] = entering
+    elif entering:
+        if not profile.get("home_enter_pending_at"):
+            fields["home_enter_pending_at"] = iso(at)
+    else:
+        fields.update(inside_home=False, home_enter_pending_at=None)
+        if profile.get("inside_home", True) and not store.get_active_incident(elder):
+            fields.update(
+                walk_started_at=iso(at),
+                budget_accounted_at=iso(at),
+                risk_budget=100,
+                nudge_sent=False,
+                ask_sent=False,
+                escalate_sent=False,
+                returned_at=None,
+            )
+    store.update_profile(elder, **fields)
+
+
+def confirm_home(elder, sample_time, still_inside):
+    from raasta.rescue import resume
+    from raasta.sim import emit, iso, timestamp
+
+    profile = store.get_profile(elder)
+    pending = profile.get("home_enter_pending_at")
+    if not still_inside:
+        if pending:
+            store.update_profile(elder, home_enter_pending_at=None)
+        return False
+    if not pending or sample_time - timestamp(pending) < 60:
+        return False
+    incident = store.get_active_incident(elder)
+    if incident:
+        ctx = authz.Context(
+            incident_status=incident["status"], inside_home=True, proof_source=authz.HOME_ENTER_CONFIRMED
+        )
+        decision = authz.authorize(
+            authz.Principal("System", "geofence-handler"), "CloseIncident", "Incident", incident["incident_id"], ctx
+        )
+        store.write_audit(
+            elder, "System::geofence-handler", "CloseIncident", incident["incident_id"], decision, ctx.to_cedar()
+        )
+        if not decision.allowed:
+            return False
+        if incident.get("current_task_token") and incident.get("token_claim") != incident["current_task_token"]:
+            resume(elder, incident, "HOME")
+        store.update_incident(
+            elder,
+            incident["incident_id"],
+            status="CLOSED",
+            closed_at=iso(sample_time),
+            closed_by="geofence-handler",
+            proof_source=authz.HOME_ENTER_CONFIRMED,
+        )
+        store.append_timeline(elder, incident["incident_id"], "CLOSED", "GPS home confirmed")
+        emit(
+            "Raasta.IncidentClosed",
+            {
+                "incident_id": incident["incident_id"],
+                "closed_by": "geofence-handler",
+                "proof_source": authz.HOME_ENTER_CONFIRMED,
+            },
+        )
+    store.update_profile(
+        elder,
+        inside_home=True,
+        home_enter_pending_at=None,
+        returned_at=iso(sample_time),
+        risk_budget=100,
+        active_incident_id=None,
+    )
+    return True

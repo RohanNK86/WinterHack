@@ -5,6 +5,7 @@
     "AskPapa": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "ASK_PAPA", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${AskPapaTimeout},
       "ResultPath": "$.result",
@@ -18,6 +19,7 @@
     "Daughter": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "DAUGHTER", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${StageTimeout},
       "ResultPath": "$.result",
@@ -31,6 +33,7 @@
     "DaughterOnTheWay": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "DAUGHTER_ON_THE_WAY", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${OnTheWayTimeout},
       "ResultPath": "$.result",
@@ -44,6 +47,7 @@
     "Neighbour": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "NEIGHBOUR", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${StageTimeout},
       "ResultPath": "$.result",
@@ -52,11 +56,13 @@
     },
     "AfterNeighbour": { "Type": "Choice", "Choices": [
       { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
-      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Guard" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" },
+      { "Variable": "$.result.outcome", "StringEquals": "ACCEPT", "Next": "NeighbourOnTheWay" } ], "Default": "Guard" },
 
     "Guard": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "GUARD", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${StageTimeout},
       "ResultPath": "$.result",
@@ -65,12 +71,14 @@
     },
     "AfterGuard": { "Type": "Choice", "Choices": [
       { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
-      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Everyone" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" },
+      { "Variable": "$.result.outcome", "StringEquals": "ACCEPT", "Next": "GuardOnTheWay" } ], "Default": "Everyone" },
 
     "Everyone": {
       "Type": "Task",
       "Comment": "Failsafe: page everyone, show 112, repeat until HOME.",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "EVERYONE", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": ${RepeatTimeout},
       "ResultPath": "$.result",
@@ -79,12 +87,14 @@
     },
     "AfterEveryone": { "Type": "Choice", "Choices": [
       { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
-      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" } ], "Default": "Everyone" },
+      { "Variable": "$.result.outcome", "StringEquals": "WITH_RESPONDER", "Next": "WaitWithResponder" },
+      { "Variable": "$.result.outcome", "StringEquals": "ACCEPT", "Next": "EveryoneOnTheWay" } ], "Default": "Everyone" },
 
     "WaitWithResponder": {
       "Type": "Task",
       "Comment": "Someone is physically with Papa. Paging stops; the incident stays open until HOME or a family admin closes with a reason.",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
       "Parameters": { "FunctionName": "${NotifyFunctionArn}", "Payload": { "stage": "WITH_RESPONDER", "incident_id.$": "$.incident_id", "elder_id.$": "$.elder_id", "token.$": "$$.Task.Token" } },
       "TimeoutSeconds": 21600,
       "ResultPath": "$.result",
@@ -95,6 +105,135 @@
       { "Variable": "$.result.outcome", "StringEquals": "HOME", "Next": "Closed" },
       { "Variable": "$.result.outcome", "StringEquals": "ADMIN_CLOSED", "Next": "Closed" } ], "Default": "WaitWithResponder" },
 
+
+    "NeighbourOnTheWay": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
+  "Parameters": {
+    "FunctionName": "${NotifyFunctionArn}",
+    "Payload": {
+      "stage": "NEIGHBOUR_ON_THE_WAY",
+      "incident_id.$": "$.incident_id",
+      "elder_id.$": "$.elder_id",
+      "token.$": "$$.Task.Token"
+    }
+  },
+  "TimeoutSeconds": ${OnTheWayTimeout},
+  "ResultPath": "$.result",
+  "Catch": [
+    {
+      "ErrorEquals": [
+        "States.Timeout"
+      ],
+      "ResultPath": "$.timeout",
+      "Next": "Guard"
+    }
+  ],
+  "Next": "AfterNeighbourOnTheWay"
+},
+"AfterNeighbourOnTheWay": {
+  "Type": "Choice",
+  "Choices": [
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "HOME",
+      "Next": "Closed"
+    },
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "WITH_RESPONDER",
+      "Next": "WaitWithResponder"
+    }
+  ],
+  "Default": "Guard"
+},
+
+    "GuardOnTheWay": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
+  "Parameters": {
+    "FunctionName": "${NotifyFunctionArn}",
+    "Payload": {
+      "stage": "GUARD_ON_THE_WAY",
+      "incident_id.$": "$.incident_id",
+      "elder_id.$": "$.elder_id",
+      "token.$": "$$.Task.Token"
+    }
+  },
+  "TimeoutSeconds": ${OnTheWayTimeout},
+  "ResultPath": "$.result",
+  "Catch": [
+    {
+      "ErrorEquals": [
+        "States.Timeout"
+      ],
+      "ResultPath": "$.timeout",
+      "Next": "Everyone"
+    }
+  ],
+  "Next": "AfterGuardOnTheWay"
+},
+"AfterGuardOnTheWay": {
+  "Type": "Choice",
+  "Choices": [
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "HOME",
+      "Next": "Closed"
+    },
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "WITH_RESPONDER",
+      "Next": "WaitWithResponder"
+    }
+  ],
+  "Default": "Everyone"
+},
+
+    "EveryoneOnTheWay": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Retry": [{"ErrorEquals": ["StateBusy", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
+  "Parameters": {
+    "FunctionName": "${NotifyFunctionArn}",
+    "Payload": {
+      "stage": "EVERYONE_ON_THE_WAY",
+      "incident_id.$": "$.incident_id",
+      "elder_id.$": "$.elder_id",
+      "token.$": "$$.Task.Token"
+    }
+  },
+  "TimeoutSeconds": ${OnTheWayTimeout},
+  "ResultPath": "$.result",
+  "Catch": [
+    {
+      "ErrorEquals": [
+        "States.Timeout"
+      ],
+      "ResultPath": "$.timeout",
+      "Next": "Everyone"
+    }
+  ],
+  "Next": "AfterEveryoneOnTheWay"
+},
+"AfterEveryoneOnTheWay": {
+  "Type": "Choice",
+  "Choices": [
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "HOME",
+      "Next": "Closed"
+    },
+    {
+      "Variable": "$.result.outcome",
+      "StringEquals": "WITH_RESPONDER",
+      "Next": "WaitWithResponder"
+    }
+  ],
+  "Default": "Everyone"
+},
     "Closed": { "Type": "Succeed" }
   }
 }

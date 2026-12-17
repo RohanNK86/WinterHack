@@ -168,6 +168,8 @@ class RaastaStack(Stack):
             "POLLY_VOICE": "Kajal",
             "TRANSCRIBE_LANG": "hi-IN",
             "DEMO_MODE": "true" if demo else "false",
+            "VOICE_FAKE": str(self.node.try_get_context("voiceFake") or "true").lower(),
+            "PUSH_FAKE": str(self.node.try_get_context("pushFake") or "true").lower(),
             "USE_MOCKS": self.node.try_get_context("useMocks") or "false",
             "CORS_ORIGINS": f"{web_origin},http://localhost:3000",
             "RAASTA_POLICY_DIR": "/var/task/policies",
@@ -249,23 +251,28 @@ class RaastaStack(Stack):
         # ---------------------------------------------------------------- EventBridge wiring
         events.Rule(
             self, "GeofenceEvents",
-            event_pattern=events.EventPattern(source=["aws.geo"], detail_type=["Location Geofence Event"]),
+            event_pattern=events.EventPattern(source=["aws.geo"], detail_type=["Location Geofence Event"],
+                                              resources=[geofences.attr_arn]),
             targets=[targets.LambdaFunction(geofence_fn)],
         )
         events.Rule(
             self, "StartEscalation", event_bus=bus,
             event_pattern=events.EventPattern(source=["raasta"], detail_type=["Raasta.RiskAction"],
                                               detail={"action": ["ASK_PAPA"]}),
-            targets=[targets.SfnStateMachine(machine, input=events.RuleTargetInput.from_object({
-                "incident_id": events.EventField.from_path("$.detail.incident_id"),
-                "elder_id": events.EventField.from_path("$.detail.elder_id"),
-            }))],
+            targets=[targets.LambdaFunction(notify_fn)],  # deterministic execution name deduplicates bus retries
         )
 
         # ---------------------------------------------------------------- EventBridge Scheduler
         sched_role = iam.Role(self, "SchedulerRole", assumed_by=iam.ServicePrincipal("scheduler.amazonaws.com"))
         weather_fn.grant_invoke(sched_role)
         report_fn.grant_invoke(sched_role)
+        geofence_fn.grant_invoke(sched_role)
+        scheduler.CfnSchedule(
+            self, "SignalEveryMinute", schedule_expression="rate(1 minute)",
+            flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
+            target=scheduler.CfnSchedule.TargetProperty(arn=geofence_fn.function_arn, role_arn=sched_role.role_arn,
+                                                       input='{"signal_tick":true}'),
+        )
         scheduler.CfnSchedule(
             self, "WeatherEvery5Min", schedule_expression="rate(5 minutes)",
             flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
@@ -292,6 +299,7 @@ class RaastaStack(Stack):
         )
         public_routes = [
             ("/health", apigw.HttpMethod.GET), ("/gps/ping", apigw.HttpMethod.POST), ("/sim/ping", apigw.HttpMethod.POST),
+            ("/sim/status", apigw.HttpMethod.GET),
             ("/saathi/ask", apigw.HttpMethod.POST), ("/push/subscribe", apigw.HttpMethod.POST), ("/saathi/callback", apigw.HttpMethod.POST),
             ("/twilio/voice/{flow}", apigw.HttpMethod.POST),
         ]
@@ -299,6 +307,7 @@ class RaastaStack(Stack):
             http.add_routes(path=path, methods=[method], integration=integ, authorizer=apigw.HttpNoneAuthorizer())
         stage = http.default_stage.node.default_child
         stage.add_property_override("DefaultRouteSettings", {"ThrottlingBurstLimit": 20, "ThrottlingRateLimit": 10})
+        stage.add_property_override("RouteSettings", {"POST /sim/ping": {"ThrottlingBurstLimit": 5, "ThrottlingRateLimit": 5}})
 
         # ---------------------------------------------------------------- ops (Subhash extends)
         dash = cw.Dashboard(self, "Dashboard", dashboard_name="raasta")
