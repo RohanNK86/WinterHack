@@ -14,6 +14,7 @@ import os
 import re
 from collections.abc import Callable
 from datetime import datetime
+from itertools import pairwise
 
 import boto3
 from botocore.config import Config
@@ -21,6 +22,7 @@ from strands import Agent, tool
 from strands.models.bedrock import BedrockModel
 from strands.tools.executors import SequentialToolExecutor
 
+from raasta import directions as walking
 from raasta import memory, store
 from raasta.authz import Context, Principal, authorize
 from raasta.memory import IST
@@ -198,13 +200,35 @@ def _guardrail_accepts(question: str, source: str, answer: str) -> bool:
     return result["action"] == "NONE"
 
 
-def _numbers(text: str) -> set[int]:
-    return {int(n) for n in re.findall(r"\d+", text)}
-
-
 def _plain(word: str) -> str:
     """Fold Hinglish spellings together: Shanivaar, Shanivar, Shaniwar."""
     return word.casefold().replace("w", "v").replace("aa", "a")
+
+
+def _words(text: str) -> list[str]:
+    return [_plain(w) for w in re.split(r"[\s.,!?;:()\[\]\"'।/–—-]+", text) if w]
+
+
+_NUMBER_WORDS = {
+    _plain(word): number
+    for number, words in {
+        3: "teen three तीन", 4: "chaar four चार", 5: "paanch five पांच पाँच", 6: "chhe chhah che six छह छः छे",
+        7: "saat seven सात", 8: "aath eight आठ", 9: "nau nine नौ", 10: "das dus ten दस",
+        11: "gyaarah gyarah eleven ग्यारह", 12: "baarah barah twelve बारह",
+        # Half and quarter hours change the time too. Negative, so they never match a digit.
+        -1: "saadhe साढ़े साढ़े", -2: "sava सवा", -3: "paune पौने", -4: "dedh डेढ़ डेढ़", -5: "dhaai dhai ढाई",
+    }.items()
+    for word in words.split()
+}
+# "ek" and "do" are everyday words, so they count as numbers only before "baje".
+_ONE_TWO = {"ek": 1, "one": 1, "एक": 1, "do": 2, "two": 2, "दो": 2}
+
+
+def _numbers(text: str) -> set[int]:
+    """Numbers in digits or Hindi/English words. A wrong hour is as harmful as a wrong day."""
+    words = _words(text)
+    found = {int(n) for n in re.findall(r"\d+", text)} | {_NUMBER_WORDS[w] for w in words if w in _NUMBER_WORDS}
+    return found | {_ONE_TWO[w] for w, after in pairwise(words) if w in _ONE_TWO and after.startswith(("baj", "बज"))}
 
 
 _DAY_WORDS = {
@@ -221,8 +245,7 @@ _DAY_WORDS = {
 
 def _days(text: str) -> set[int]:
     """Days named in the text, in any spelling. A wrong visit day leaves Papa waiting at the door."""
-    words = re.split(r"[\s.,!?;:()\[\]\"'।/–—-]+", text)
-    return {_DAY_WORDS[w] for w in map(_plain, words) if w in _DAY_WORDS}
+    return {_DAY_WORDS[w] for w in _words(text) if w in _DAY_WORDS}
 
 
 def _spoken_text(message: dict) -> str:
@@ -247,13 +270,18 @@ def _verified_source(q: _Question, question: str, answer: str, stop_reason: str)
     return source
 
 
+def directions_home(elder_id: str) -> str | None:
+    """The same Cedar-checked, audited directions tool, without the model. None if Cedar says no."""
+    return _Question(elder_id, walking.home_text).get_directions_home().get("directions")
+
+
 def ask(
     elder_id: str,
     question: str,
     channel: str = "PWA",
     *,
     model=None,
-    directions: Callable[[str], str | None] | None = None,
+    directions: Callable[[str], str | None] | None = walking.home_text,
 ) -> dict:
     """Answer one question.
 

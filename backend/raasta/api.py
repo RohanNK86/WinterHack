@@ -15,7 +15,8 @@ import os
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,7 +24,7 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning
+from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning, voice
 
 log = logging.getLogger("raasta.api")
 
@@ -34,12 +35,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def _mock_or_todo(name: str, owner: str):
-    if mocks.use_mocks():
-        return mocks.load(name)
-    raise HTTPException(status_code=501, detail=f"TODO({owner}): not implemented yet")
 
 
 @app.exception_handler(HTTPException)
@@ -81,6 +76,10 @@ class SaathiQuestion(BaseModel):
     audio_s3_key: str | None = Field(default=None, max_length=300)
     audio_wav_base64: str | None = Field(default=None, max_length=speech.MAX_WAV_BYTES * 4 // 3 + 4)
     channel: str = Field(default="PWA", pattern=r"^[A-Za-z_]{1,20}$")
+
+
+class SaathiCallback(BaseModel):
+    elder_id: str = "papa"
 
 
 class PushSubscribe(BaseModel):
@@ -283,15 +282,30 @@ def _question_text(body: SaathiQuestion) -> str:
 
 
 @app.post("/saathi/callback")
-def saathi_callback(body: dict):
-    # TODO(chaithanya): Twilio outbound call to Papa's phone with flow=saathi.
-    return {"ok": True, "call_sid": "CA-mock"} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
+def saathi_callback(body: SaathiCallback, request: Request):
+    if mocks.use_mocks():
+        return {"ok": True, "call_sid": "CA-mock"}
+    sim.device_auth(request.headers.get("authorization"))
+    if body.elder_id != "papa":
+        rescue.fail(403, "FORBIDDEN", "This device belongs to another elder")
+    try:
+        return {"ok": True, "call_sid": voice.call_papa("papa", None, "saathi")}
+    except voice.CallFailed as exc:
+        raise HTTPException(503, detail={"error": "call_failed", "reason": str(exc)}) from exc
 
 
 @app.post("/twilio/voice/{flow}")
 async def twilio_voice(flow: str, request: Request):
-    # TODO(chaithanya): validate X-Twilio-Signature; return TwiML for ask-papa | saathi | responder.
-    raise HTTPException(status_code=501, detail="TODO(chaithanya)")
+    if flow not in voice.FLOWS:
+        rescue.fail(404, "NOT_FOUND", "Unknown voice flow")
+    body = await request.body()
+    form = await run_in_threadpool(
+        voice.signed_by_twilio, flow, request.url.query, body, request.headers.get("x-twilio-signature")
+    )
+    if form is None:
+        rescue.fail(403, "FORBIDDEN", "Not signed by Twilio")
+    twiml = await run_in_threadpool(voice.handle, flow, dict(request.query_params), form)
+    return Response(twiml, media_type="application/xml")
 
 
 @app.post("/push/subscribe")
