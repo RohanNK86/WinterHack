@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/fix-static-export.mjs",
     "start": "next start",
     "lint": "eslint",
     "walks": "node scripts/make-walks.mjs"
