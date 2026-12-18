@@ -9,12 +9,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#c2621a",
+  themeColor: "#183e33",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
-export default function SaathiLayout({ children }: { children: React.ReactNode }) {
-  return <div lang="hi">{children}</div>;
+export default function SaathiLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <div lang="hi" className="saathi-shell">
+      {children}
+    </div>
+  );
 }

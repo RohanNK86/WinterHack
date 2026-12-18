@@ -13,6 +13,7 @@ import { config } from "@/lib/config";
 import type { LonLat } from "@/lib/geo";
 import { resetMockSim } from "@/lib/mockSim";
 import type { ElderStatus, SimPingResponse } from "@/lib/types";
+import Icon from "./Icon";
 
 interface WalkPoint {
   lat: number;
@@ -32,14 +33,20 @@ interface Walk {
 const LOOP = campus.loop as LonLat[];
 const WALKS = [
   { file: "normal", label: "Normal evening walk", hi: "Roz ki sair" },
-  { file: "lost-at-dusk", label: "Lost at dusk", hi: "Shaam ko raasta bhool gaye" },
+  {
+    file: "lost-at-dusk",
+    label: "Lost at dusk",
+    hi: "Shaam ko raasta bhool gaye",
+  },
 ];
 
 const ACTION_TEXT: Record<string, string> = {
   NONE: "Nothing. Nobody is disturbed and nobody sees where he is.",
   NUDGE: "Wrist nudge: “Papa, andhera ho gaya hai. Ghar chaliye.”",
-  ASK_PAPA: "His watch rings in Hindi. “Haan theek hoon” is logged, but it is not proof.",
-  ESCALATE: "Family ladder: Priya → Sharma-ji → guard → everyone. Each sees the map only when reached.",
+  ASK_PAPA:
+    "His watch rings in Hindi. “Haan theek hoon” is logged, but it is not proof.",
+  ESCALATE:
+    "Family ladder: Priya → Sharma-ji → guard → everyone. Each sees the map only when reached.",
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -88,7 +95,9 @@ export default function Simulator() {
     let base = nowSec();
     try {
       const s = await api.simStatus();
-      const lastAt = s.phone.last_ping_at ? Math.floor(new Date(s.phone.last_ping_at).getTime() / 1000) : 0;
+      const lastAt = s.phone.last_ping_at
+        ? Math.floor(new Date(s.phone.last_ping_at).getTime() / 1000)
+        : 0;
       if (lastAt + 60 > base) base = lastAt + 60;
     } catch {
       /* first run or status unavailable: start now */
@@ -99,10 +108,20 @@ export default function Simulator() {
   async function send(p: WalkPoint, tst: number): Promise<SimPingResponse> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await api.simPing({ lat: p.lat, lon: p.lon, tst, acc: p.acc, batt: p.batt });
+        return await api.simPing({
+          lat: p.lat,
+          lon: p.lon,
+          tst,
+          acc: p.acc,
+          batt: p.batt,
+        });
       } catch (e) {
         // 409 STATE_BUSY (another sample in flight) and 429 (5 rps throttle) are worth one more try.
-        if (e instanceof ApiError && (e.status === 409 || e.status === 429) && attempt < 3) {
+        if (
+          e instanceof ApiError &&
+          (e.status === 409 || e.status === 429) &&
+          attempt < 3
+        ) {
           await sleep(400 * (attempt + 1));
           continue;
         }
@@ -152,68 +171,119 @@ export default function Simulator() {
     setRunning(false);
   }
 
-  const path: LonLat[] = walk && index >= 0 ? walk.points.slice(0, index + 1).map((p) => [p.lon, p.lat]) : [];
+  const path: LonLat[] =
+    walk && index >= 0
+      ? walk.points.slice(0, index + 1).map((p) => [p.lon, p.lat])
+      : [];
   const papa = path.length ? path[path.length - 1] : null;
-  const simMin = walk && index >= 0 ? Math.round(((index + 1) * walk.sim_seconds_per_point) / 60) : 0;
+  const simMin =
+    walk && index >= 0
+      ? Math.round(((index + 1) * walk.sim_seconds_per_point) / 60)
+      : 0;
   const incident = status?.incident ?? null;
 
   return (
-    <section id="walk" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {WALKS.map((wk) => (
-          <button key={wk.file} className="btn btn-primary" disabled={running} onClick={() => run(wk.file)}>
-            ▶ {wk.label}
-            <span className="text-sm font-normal opacity-90" lang="hi">
-              · {wk.hi}
-            </span>
-          </button>
-        ))}
-        {running && (
-          <button className="btn btn-quiet" onClick={() => (stopRef.current = true)}>
-            Stop
-          </button>
-        )}
-        <span className="text-sm text-muted">
-          {config.useMocks ? "Offline demo (risk engine copied into the browser)" : "Live: the same AWS pipeline as Papa's real phone"}
+    <section id="walk" className="simulator space-y-4">
+      <div className="sim-toolbar">
+        <div className="sim-choices">
+          {WALKS.map((wk) => (
+            <button
+              key={wk.file}
+              className="btn"
+              disabled={running}
+              onClick={() => run(wk.file)}
+            >
+              <Icon name={wk.file === "normal" ? "walk" : "moon"} size={18} />
+              <span>
+                {wk.label}
+                <span className="hi" lang="hi">
+                  {wk.hi}
+                </span>
+              </span>
+            </button>
+          ))}
+          {running && (
+            <button
+              className="btn btn-quiet"
+              onClick={() => (stopRef.current = true)}
+            >
+              Stop
+            </button>
+          )}
+        </div>
+        <span className="sim-mode">
+          <span className="status-dot" />
+          {config.useMocks
+            ? "Practice walk · demo data"
+            : "Connected to the demo API"}
         </span>
       </div>
       {walk && <p className="text-muted">{walk.description}</p>}
       {error && <Notice tone="error">{error}</Notice>}
 
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <MapView home={LOOP[0]} corridor={LOOP} path={path} papa={papa} className="h-[26rem]" label="Simulated walk on the campus loop" />
-        <div className="card space-y-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted">Sim time</span>
+      <div className="sim-map-layout">
+        <MapView
+          home={LOOP[0]}
+          corridor={LOOP}
+          path={path}
+          papa={papa}
+          className="sim-map"
+          label="Simulated walk on the campus loop"
+        />
+        <div className="sim-readout">
+          <div className="sim-readout-header">
+            <span>
+              <Icon name="clock" size={15} />
+              Walk progress
+            </span>
             <span className="font-semibold">
-              {simMin} min {walk && `· point ${Math.max(0, index + 1)}/${walk.points.length}`}
+              {simMin} min{" "}
+              {walk &&
+                `· point ${Math.max(0, index + 1)}/${walk.points.length}`}
             </span>
           </div>
-          <BudgetMeter budget={last?.risk_budget ?? status?.risk_budget ?? 100} />
+          <BudgetMeter
+            budget={last?.risk_budget ?? status?.risk_budget ?? 100}
+          />
           <dl className="grid grid-cols-2 gap-y-1 text-sm">
             <dt className="text-muted">State</dt>
-            <dd className="font-semibold">{last?.state ?? status?.state ?? "HOME"}</dd>
+            <dd className="font-semibold">
+              {last?.state ?? status?.state ?? "HOME"}
+            </dd>
             <dt className="text-muted">On his usual route</dt>
-            <dd>{last ? (last.inside_corridor ? "yes" : "no, off route") : "—"}</dd>
+            <dd>
+              {last ? (last.inside_corridor ? "yes" : "no, off route") : "—"}
+            </dd>
             <dt className="text-muted">Drain</dt>
             <dd>{last ? `${last.drain_per_min.toFixed(1)} pts/min` : "—"}</dd>
           </dl>
-          <div>
-            <p className="text-sm text-muted">What Raasta does now</p>
-            <p className="font-semibold">{ACTION_TEXT[last?.action ?? "NONE"]}</p>
+          <div className="sim-action">
+            <span>A little care, when it matters</span>
+            <p aria-live="polite">{ACTION_TEXT[last?.action ?? "NONE"]}</p>
           </div>
         </div>
       </div>
 
+      <p className="sim-explainer">
+        <Icon name="shield" size={15} />
+        This is a simulated walk. Papa’s real location stays private during his
+        ordinary routine.
+      </p>
+
       {incident && (
         <div className="card space-y-4">
-          <h3 className="text-xl font-semibold">Escalation ladder (Step Functions)</h3>
+          <h3 className="text-xl font-semibold">
+            Escalation ladder (Step Functions)
+          </h3>
           <Ladder stage={incident.stage} />
           <Timeline items={incident.timeline} />
         </div>
       )}
       {!incident && last?.state === "HOME" && index > 2 && (
-        <Notice tone="ok">Home. GPS confirmed it twice, 60 s apart: that is the only thing that closes an alert.</Notice>
+        <Notice tone="ok">
+          Home. GPS confirmed it twice, 60 s apart: that is the only thing that
+          closes an alert.
+        </Notice>
       )}
     </section>
   );

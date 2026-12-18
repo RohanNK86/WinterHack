@@ -30,11 +30,19 @@ function DoctorContent() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">
-          <Bi en="For Papa's doctor" hi="Doctor ke liye" />
-        </h1>
+        <div className="page-intro">
+          <span className="eyebrow">The little things, over time</span>
+          <h1>For Papa’s doctor.</h1>
+          <p lang="hi">
+            Doctor ke liye · A pattern to share, a conversation to start.
+          </p>
+        </div>
         <div className="flex items-center gap-2">
-          <button className="btn btn-quiet" onClick={() => setWeek(shiftWeek(week, -1))} aria-label="Previous week">
+          <button
+            className="btn btn-quiet"
+            onClick={() => setWeek(shiftWeek(week, -1))}
+            aria-label="Previous week"
+          >
             ←
           </button>
           <label className="text-sm">
@@ -46,13 +54,24 @@ function DoctorContent() {
               onChange={(e) => e.target.value && setWeek(e.target.value)}
             />
           </label>
-          <button className="btn btn-quiet" onClick={() => setWeek(shiftWeek(week, 1))} aria-label="Next week" disabled={week >= thisMonday()}>
+          <button
+            className="btn btn-quiet"
+            onClick={() => setWeek(shiftWeek(week, 1))}
+            aria-label="Next week"
+            disabled={week >= thisMonday()}
+          >
             →
           </button>
         </div>
       </div>
-      {report.error ? <Notice tone="error">Could not load the report: {errorText(report.error)}</Notice> : null}
-      {report.loading && !report.data && <div className="card text-muted">Loading…</div>}
+      {report.error ? (
+        <Notice tone="error">
+          Could not load the report: {errorText(report.error)}
+        </Notice>
+      ) : null}
+      {report.loading && !report.data && (
+        <div className="card text-muted">Loading…</div>
+      )}
       {report.data && <Report r={report.data} />}
     </>
   );
@@ -65,7 +84,8 @@ function Report({ r }: { r: SundowningReport }) {
       <section className="card">
         <p className="text-muted">Week of {r.week_start}</p>
         <p className="mt-1 text-2xl">
-          Papa asked Saathi <strong>{r.total_questions}</strong> questions this week
+          Papa asked Saathi <strong>{r.total_questions}</strong> questions this
+          week
           {r.peak_window_local ? (
             <>
               , most between <strong>{r.peak_window_local}</strong>
@@ -78,19 +98,32 @@ function Report({ r }: { r: SundowningReport }) {
 
       <section className="card">
         <h2 className="text-xl font-semibold">
-          <Bi en="Questions around sunset" hi="Suraj dhalne ke aas-paas sawaal" />
+          <Bi
+            en="Questions around sunset"
+            hi="Suraj dhalne ke aas-paas sawaal"
+          />
         </h2>
         {r.total_questions === 0 ? (
           <p className="mt-3 text-muted">No questions this week.</p>
         ) : (
           <figure className="mt-4">
-            <div className="flex h-56 items-end gap-4" role="img" aria-label="Questions by time from sunset">
+            <div
+              className="flex h-56 items-end gap-4"
+              role="img"
+              aria-label="Questions by time from sunset"
+            >
               {r.by_minutes_from_sunset.map((b) => (
-                <div key={b.bucket} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                <div
+                  key={b.bucket}
+                  className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                >
                   <span className="font-semibold">{b.count}</span>
                   <div
                     className={`w-full rounded-t-lg ${b.bucket.startsWith("0..") ? "bg-saffron" : "bg-night/70"}`}
-                    style={{ height: `${(b.count / max) * 100}%`, minHeight: b.count ? 4 : 0 }}
+                    style={{
+                      height: `${(b.count / max) * 100}%`,
+                      minHeight: b.count ? 4 : 0,
+                    }}
                   />
                 </div>
               ))}
@@ -103,7 +136,9 @@ function Report({ r }: { r: SundowningReport }) {
               ))}
             </div>
             <figcaption className="sr-only">
-              {r.by_minutes_from_sunset.map((b) => `${BUCKET_LABEL[b.bucket] ?? b.bucket}: ${b.count}`).join("; ")}
+              {r.by_minutes_from_sunset
+                .map((b) => `${BUCKET_LABEL[b.bucket] ?? b.bucket}: ${b.count}`)
+                .join("; ")}
             </figcaption>
           </figure>
         )}
@@ -116,9 +151,14 @@ function Report({ r }: { r: SundowningReport }) {
           </h2>
           <ul className="mt-3 space-y-2">
             {r.top_questions.map((q) => (
-              <li key={q.topic} className="flex items-baseline justify-between gap-3">
+              <li
+                key={q.topic}
+                className="flex items-baseline justify-between gap-3"
+              >
                 <span>&quot;{q.example}&quot;</span>
-                <span className="whitespace-nowrap font-semibold">{q.count}×</span>
+                <span className="whitespace-nowrap font-semibold">
+                  {q.count}×
+                </span>
               </li>
             ))}
             {r.top_questions.length === 0 && <li className="text-muted">—</li>}
@@ -137,7 +177,10 @@ function Report({ r }: { r: SundowningReport }) {
       </div>
 
       <Notice tone="warn">{r.disclaimer}</Notice>
-      <button className="btn btn-quiet print:hidden" onClick={() => window.print()}>
+      <button
+        className="btn btn-quiet print:hidden"
+        onClick={() => window.print()}
+      >
         Print for the doctor
       </button>
     </>

@@ -11,6 +11,7 @@ import { usePoll, useUser } from "@/lib/hooks";
 import { subscribePush } from "@/lib/push";
 import type { ElderStatus } from "@/lib/types";
 import { startRecording, type Recording } from "@/lib/wav";
+import Icon from "@/components/Icon";
 
 export default function HomePage() {
   return (
@@ -27,96 +28,186 @@ function HomeContent() {
 
   return (
     <>
+      <div className="page-intro">
+        <span className="eyebrow">Your circle of care</span>
+        <h1>A little peace of mind.</h1>
+        <p>
+          Papa’s everyday moments, and the people who make them feel like home.
+        </p>
+      </div>
       {status.data?.state === "ALERT" && <Banner112 />}
-      {status.error ? <Notice tone="error">Could not load Papa&apos;s status: {errorText(status.error)}</Notice> : null}
-      {status.data ? <StatusCard s={status.data} /> : !status.error && <div className="card text-muted">Loading Papa&apos;s status…</div>}
-      <AlertsCard />
-      {family ? (
-        <>
-          <MemoryBook />
-          <GreetingRecorder />
-        </>
+      {status.error ? (
+        <Notice tone="error">
+          Could not load Papa&apos;s status: {errorText(status.error)}
+        </Notice>
+      ) : null}
+      {status.data ? (
+        <StatusCard s={status.data} />
       ) : (
-        <Notice>The Memory Book and greeting are for Papa&apos;s family only.</Notice>
+        !status.error && (
+          <div className="card text-muted">Loading Papa&apos;s status…</div>
+        )
+      )}
+      {family ? (
+        <div className="dashboard-grid">
+          <MemoryBook />
+          <aside>
+            <AlertsCard />
+            <GreetingRecorder />
+          </aside>
+        </div>
+      ) : (
+        <>
+          <AlertsCard />
+          <Notice>
+            The Memory Book and greeting are for Papa&apos;s family only.
+          </Notice>
+        </>
       )}
     </>
   );
 }
 
 function StatusCard({ s }: { s: ElderStatus }) {
-  const tone = s.state === "HOME" ? "bg-leaf-soft" : s.state === "WALKING" ? "bg-saffron-soft" : "bg-alert-soft";
   const headline =
     s.state === "HOME"
-      ? { en: `${s.display_name} is home.`, hi: `${s.display_name} ghar par hain.` }
+      ? {
+          en: `${s.display_name} is home.`,
+          hi: `${s.display_name} ghar par hain.`,
+        }
       : s.state === "WALKING"
-        ? { en: `${s.display_name} is on his walk.`, hi: `${s.display_name} sair par hain.` }
-        : { en: `${s.display_name} needs help getting home.`, hi: `${s.display_name} ko ghar pahunchne mein madad chahiye.` };
+        ? {
+            en: `${s.display_name} is on his walk.`,
+            hi: `${s.display_name} sair par hain.`,
+          }
+        : {
+            en: `${s.display_name} needs a hand.`,
+            hi: `${s.display_name} ko ghar pahunchne mein madad chahiye.`,
+          };
   const w = s.weather;
   return (
-    <section className={`card ${tone}`} aria-live="polite">
-      <h1 className="text-3xl font-bold">
-        <Bi en={headline.en} hi={headline.hi} />
-      </h1>
-      {s.state === "ALERT" && (
-        <Link href="/rescue/" className="btn btn-alert mt-4">
-          Open the rescue view
-        </Link>
-      )}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <div className="sm:col-span-1">
-          <BudgetMeter budget={s.risk_budget} size="sm" />
+    <>
+      <section
+        className={`status-card ${s.state === "ALERT" ? "is-alert" : s.state === "WALKING" ? "is-walking" : ""}`}
+        aria-live="polite"
+      >
+        <div className="status-card-heading">
+          <span className="status-illustration">
+            <Icon
+              name={
+                s.state === "HOME"
+                  ? "home"
+                  : s.state === "WALKING"
+                    ? "walk"
+                    : "heart"
+              }
+              size={32}
+            />
+          </span>
+          <h2>
+            <Bi en={headline.en} hi={headline.hi} />
+          </h2>
+          <span className="status-pill">
+            <span className="status-dot" />
+            {s.state === "HOME"
+              ? "At home"
+              : s.state === "WALKING"
+                ? "Out for a walk"
+                : "Help needed"}
+          </span>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:col-span-2">
-          <dt className="text-muted">Weather</dt>
-          <dd>
-            {w.temp_c ?? "—"}°C · visibility {w.visibility_m ?? "—"} m
-          </dd>
-          <dt className="text-muted">Sunset</dt>
-          <dd>
-            {w.sunset_local ?? "—"}
-            {w.minutes_to_sunset !== null && (
-              <span className="text-muted">
-                {" "}
-                ({w.minutes_to_sunset >= 0 ? `in ${Math.round(w.minutes_to_sunset)} min` : `${Math.round(-w.minutes_to_sunset)} min ago`})
-              </span>
-            )}
-          </dd>
-          <dt className="text-muted">Last walk</dt>
-          <dd>
-            {s.last_walk.started_at ? (
-              <>
-                {timeIST(s.last_walk.started_at)}
-                {s.last_walk.returned_at ? ` → ${timeIST(s.last_walk.returned_at)}` : " → not back yet"}
-                {s.last_walk.duration_min !== null && <span className="text-muted"> ({Math.round(s.last_walk.duration_min)} min)</span>}
-              </>
-            ) : (
-              "—"
-            )}
-          </dd>
-          <dt className="text-muted">His phone</dt>
-          <dd>
-            {s.phone.battery_pct ?? "—"}% · seen {ago(s.phone.last_ping_at)}
-            {s.phone.battery_pct !== null && s.phone.battery_pct < 30 && <span className="text-alert"> · low battery</span>}
-          </dd>
-        </dl>
+        {s.state === "ALERT" && (
+          <Link href="/rescue/" className="btn btn-alert mt-4">
+            Open the rescue view <Icon name="arrow" size={16} />
+          </Link>
+        )}
+        <div className="status-bottom">
+          <BudgetMeter budget={s.risk_budget} size="sm" />
+          <p className="status-privacy">
+            <Icon name="shield" size={17} />
+            His location stays private at home and on a normal walk. The map
+            opens only during an alert, for the people it has reached.
+          </p>
+        </div>
+      </section>
+      <div className="status-metrics">
+        <div className="metric-card">
+          <span>
+            Outside today <Icon name="sun" size={19} />
+          </span>
+          <strong>
+            {w.temp_c ?? "—"}°<span className="text-sm"> C</span>
+          </strong>
+          <small>
+            Visibility{" "}
+            {w.visibility_m !== null ? `${w.visibility_m} m` : "unavailable"}
+          </small>
+        </div>
+        <div className="metric-card">
+          <span>
+            Sunset <Icon name="moon" size={18} />
+          </span>
+          <strong>{w.sunset_local ?? "—"}</strong>
+          <small>
+            {w.minutes_to_sunset === null
+              ? "Sunset time unavailable"
+              : w.minutes_to_sunset >= 0
+                ? `In ${Math.round(w.minutes_to_sunset)} minutes`
+                : `${Math.round(-w.minutes_to_sunset)} minutes ago`}
+          </small>
+        </div>
+        <div className="metric-card">
+          <span>
+            His phone <Icon name="phone" size={17} />
+          </span>
+          <strong
+            className={
+              s.phone.battery_pct !== null && s.phone.battery_pct < 30
+                ? "text-alert"
+                : ""
+            }
+          >
+            {s.phone.battery_pct ?? "—"}
+            <span className="text-sm"> %</span>
+          </strong>
+          <small>Last seen {ago(s.phone.last_ping_at)}</small>
+        </div>
       </div>
-      <p className="mt-4 text-sm text-muted">
-        Where he is stays private while he is home or walking normally. It is shown only during an alert, and only to people the alert has reached.
-      </p>
-    </section>
+      {s.last_walk.started_at && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <Icon name="walk" size={15} />
+          Last walk · {timeIST(s.last_walk.started_at)}
+          {s.last_walk.returned_at
+            ? ` – ${timeIST(s.last_walk.returned_at)}`
+            : " · not back yet"}
+          {s.last_walk.duration_min !== null &&
+            ` · ${Math.round(s.last_walk.duration_min)} min`}
+        </p>
+      )}
+    </>
   );
 }
-
 function AlertsCard() {
-  const [state, setState] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [state, setState] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
     <section className="card flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 className="text-xl font-semibold">
-          <Bi en="Alerts on this phone" hi="Is phone par alert" />
-        </h2>
-        <p className="text-muted">Get a notification when the ladder reaches you, and when Papa is home again.</p>
+        <div className="card-title">
+          <span className="icon-tile">
+            <Icon name="bell" size={19} />
+          </span>
+          <h2 className="font-semibold">
+            <Bi en="Stay in the loop" hi="Is phone par alert" />
+          </h2>
+        </div>
+        <p className="text-muted">
+          Get a notification when the ladder reaches you, and when Papa is home
+          again.
+        </p>
         {state && (
           <div className="mt-2">
             <Notice tone={state.tone}>{state.text}</Notice>
@@ -185,21 +276,32 @@ function MemoryBook() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="card memory-card space-y-4">
       <div>
-        <h2 className="text-xl font-semibold">
-          <Bi en="Memory Book" hi="Yaadon ki kitaab" />
-        </h2>
+        <div className="card-title">
+          <span className="icon-tile">
+            <Icon name="book" size={19} />
+          </span>
+          <h2 className="font-semibold">
+            <Bi en="The Memory Book" hi="Yaadon ki kitaab" />
+          </h2>
+        </div>
         <p className="text-muted">
-          Saathi answers Papa only from these facts. Write them the way you would say them to him. If nothing here fits, Saathi says
-          &quot;Pakka nahi pata, Priya se poochte hain.&quot;
+          Saathi answers Papa only from these facts. Write them the way you
+          would say them to him. If nothing here fits, Saathi says &quot;Pakka
+          nahi pata, Priya se poochte hain.&quot;
         </p>
       </div>
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto]">
         <label className="sr-only" htmlFor="topic">
           Topic
         </label>
-        <select id="topic" className="field" value={topic} onChange={(e) => setTopic(e.target.value)}>
+        <select
+          id="topic"
+          className="field"
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+        >
           {TOPICS.map((t) => (
             <option key={t.id} value={t.id}>
               {t.label}
@@ -222,22 +324,34 @@ function MemoryBook() {
         </button>
       </form>
       {error && <Notice tone="error">{error}</Notice>}
-      {facts.error ? <Notice tone="error">{errorText(facts.error)}</Notice> : null}
+      {facts.error ? (
+        <Notice tone="error">{errorText(facts.error)}</Notice>
+      ) : null}
       <ul className="divide-y divide-line">
         {(facts.data?.items ?? []).map((f) => (
-          <li key={f.fact_id} className="flex items-start justify-between gap-4 py-3">
+          <li
+            key={f.fact_id}
+            className="flex items-start justify-between gap-4 py-3"
+          >
             <div>
               <p className="text-lg">{f.fact_text}</p>
               <p className="text-sm text-muted">
-                {TOPICS.find((t) => t.id === f.topic)?.label ?? f.topic} · {f.updated_by} · {dateTimeIST(f.updated_at)}
+                {TOPICS.find((t) => t.id === f.topic)?.label ?? f.topic} ·{" "}
+                {f.updated_by} · {dateTimeIST(f.updated_at)}
               </p>
             </div>
-            <button className="btn btn-quiet text-sm" onClick={() => remove(f.fact_id)} aria-label={`Delete: ${f.fact_text}`}>
+            <button
+              className="btn btn-quiet text-sm"
+              onClick={() => remove(f.fact_id)}
+              aria-label={`Delete: ${f.fact_text}`}
+            >
               Delete
             </button>
           </li>
         ))}
-        {facts.data && facts.data.items.length === 0 && <li className="py-3 text-muted">No facts yet.</li>}
+        {facts.data && facts.data.items.length === 0 && (
+          <li className="py-3 text-muted">No facts yet.</li>
+        )}
       </ul>
     </section>
   );
@@ -245,10 +359,14 @@ function MemoryBook() {
 
 function GreetingRecorder() {
   const rec = useRef<Recording | null>(null);
-  const [phase, setPhase] = useState<"idle" | "recording" | "recorded" | "saving">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "recording" | "recorded" | "saving"
+  >("idle");
   const [wav, setWav] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(
+    null,
+  );
 
   const done = (b: Blob) => {
     setWav(b);
@@ -265,7 +383,10 @@ function GreetingRecorder() {
       rec.current = await startRecording(done);
       setPhase("recording");
     } catch (e) {
-      setMsg({ tone: "error", text: `Could not use the microphone: ${errorText(e)}` });
+      setMsg({
+        tone: "error",
+        text: `Could not use the microphone: ${errorText(e)}`,
+      });
     }
   }
 
@@ -281,7 +402,10 @@ function GreetingRecorder() {
     try {
       const { upload_url } = await api.greetingUploadUrl();
       await uploadGreeting(upload_url, wav);
-      setMsg({ tone: "ok", text: "Saved. Papa hears this first when Raasta calls him on his watch." });
+      setMsg({
+        tone: "ok",
+        text: "Saved. Papa hears this first when Raasta calls him on his watch.",
+      });
       setPhase("recorded");
     } catch (e) {
       setMsg({ tone: "error", text: errorText(e) });
@@ -290,17 +414,27 @@ function GreetingRecorder() {
   }
 
   return (
-    <section className="card space-y-3">
-      <h2 className="text-xl font-semibold">
-        <Bi en="Your voice for Papa" hi="Papa ke liye aapki awaaz" />
-      </h2>
+    <section className="card greeting-card space-y-3">
+      <div className="card-title">
+        <span className="icon-tile">
+          <Icon name="mic" size={19} />
+        </span>
+        <h2 className="font-semibold">
+          <Bi en="A voice he knows" hi="Papa ke liye aapki awaaz" />
+        </h2>
+      </div>
       <p className="text-muted">
-        Record a short greeting (up to 15 seconds). When he is late, his watch rings and he hears you first, for example: &quot;Papa, main Priya.
+        Record a short greeting (up to 15 seconds). When he is late, his watch
+        rings and he hears you first, for example: &quot;Papa, main Priya.
         Andhera ho raha hai, ghar chaliye.&quot;
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {phase !== "recording" ? (
-          <button className="btn btn-primary" onClick={start} disabled={phase === "saving"}>
+          <button
+            className="btn btn-primary"
+            onClick={start}
+            disabled={phase === "saving"}
+          >
             {wav ? "Record again" : "Record greeting"}
           </button>
         ) : (
@@ -308,9 +442,15 @@ function GreetingRecorder() {
             ● Stop recording
           </button>
         )}
-        {url && phase !== "recording" && <audio controls src={url} className="max-w-full" />}
+        {url && phase !== "recording" && (
+          <audio controls src={url} className="max-w-full" />
+        )}
         {wav && phase !== "recording" && (
-          <button className="btn btn-leaf" onClick={save} disabled={phase === "saving"}>
+          <button
+            className="btn btn-leaf"
+            onClick={save}
+            disabled={phase === "saving"}
+          >
             {phase === "saving" ? "Saving…" : "Save greeting"}
           </button>
         )}
