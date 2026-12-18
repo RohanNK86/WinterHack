@@ -1,7 +1,7 @@
 "use client";
 
 import FamilyShell from "@/components/FamilyShell";
-import { Bi, Notice } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { dateTimeIST } from "@/lib/format";
 import { usePoll } from "@/lib/hooks";
@@ -18,13 +18,18 @@ function AuditContent() {
   const audit = usePoll(() => api.audit(50), 15000);
   return (
     <>
-      <h1 className="text-3xl font-bold">
-        <Bi en="Who saw what, and why" hi="Kisne kya dekha, aur kyon" />
-      </h1>
+      <div className="page-intro">
+        <span className="eyebrow">Trust, written down</span>
+        <h1>Care with accountability.</h1>
+        <p lang="hi">Kisne kya dekha, aur kyon · Who saw what, and why.</p>
+      </div>
       <p className="text-muted">
-        Every location view, page, close and Saathi tool call is checked by a written privacy rule (Cedar) and recorded here. Family admins only.
+        Every location view, page, close and Saathi tool call is checked by a
+        written privacy rule (Cedar) and recorded here. Family admins only.
       </p>
-      {audit.error ? <Notice tone="error">{errorText(audit.error)}</Notice> : null}
+      {audit.error ? (
+        <Notice tone="error">{errorText(audit.error)}</Notice>
+      ) : null}
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-left">
           <thead className="border-b border-line text-sm text-muted">
@@ -40,13 +45,17 @@ function AuditContent() {
           <tbody className="divide-y divide-line">
             {(audit.data?.items ?? []).map((a, i) => (
               <tr key={`${a.at}-${i}`}>
-                <td className="whitespace-nowrap px-4 py-3">{dateTimeIST(a.at)}</td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  {dateTimeIST(a.at)}
+                </td>
                 <td className="px-4 py-3">{a.principal}</td>
                 <td className="px-4 py-3">{a.action}</td>
                 <td className="px-4 py-3">
                   <span
                     className={`rounded-full px-2 py-0.5 text-sm font-semibold ${
-                      a.decision.toUpperCase() === "ALLOW" ? "bg-leaf-soft text-leaf" : "bg-alert-soft text-alert"
+                      a.decision.toUpperCase() === "ALLOW"
+                        ? "bg-leaf-soft text-leaf"
+                        : "bg-alert-soft text-alert"
                     }`}
                   >
                     {a.decision}

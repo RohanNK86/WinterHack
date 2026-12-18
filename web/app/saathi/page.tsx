@@ -8,10 +8,26 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, ApiError, errorText } from "@/lib/api";
 import { config } from "@/lib/config";
-import { clearDeviceSetup, deviceSetup, saveDeviceSetup, type DeviceSetup } from "@/lib/device";
-import { pushSupported, registerServiceWorker, subscribePush } from "@/lib/push";
+import {
+  clearDeviceSetup,
+  deviceSetup,
+  saveDeviceSetup,
+  type DeviceSetup,
+} from "@/lib/device";
+import {
+  pushSupported,
+  registerServiceWorker,
+  subscribePush,
+} from "@/lib/push";
 import type { SaathiAskResponse } from "@/lib/types";
-import { blobToBase64, MAX_SECONDS, startRecording, type Recording } from "@/lib/wav";
+import {
+  blobToBase64,
+  MAX_SECONDS,
+  startRecording,
+  type Recording,
+} from "@/lib/wav";
+import Icon, { Brand } from "@/components/Icon";
+import Link from "next/link";
 
 function subscribeSetup(cb: () => void) {
   window.addEventListener("raasta:device", cb);
@@ -30,13 +46,20 @@ function setupSnapshot() {
 const changed = () => window.dispatchEvent(new Event("raasta:device"));
 
 export default function SaathiPage() {
-  const setup = useSyncExternalStore(subscribeSetup, setupSnapshot, () => undefined);
+  const setup = useSyncExternalStore(
+    subscribeSetup,
+    setupSnapshot,
+    () => undefined,
+  );
 
   useEffect(() => {
     registerServiceWorker()?.catch(() => undefined);
   }, []);
 
-  if (setup === undefined) return <main className="grid min-h-screen place-items-center text-2xl">…</main>;
+  if (setup === undefined)
+    return (
+      <main className="grid min-h-screen place-items-center text-2xl">…</main>
+    );
   return setup ? <Saathi setup={setup} /> : <Consent />;
 }
 
@@ -47,36 +70,72 @@ function Consent() {
   const [key, setKey] = useState("");
   return (
     <main className="mx-auto max-w-lg space-y-5 px-4 py-8" lang="en">
-      <h1 className="text-3xl font-bold">Set up Saathi on Papa&apos;s phone</h1>
-      <p>A family member does this once, with Papa. Read this to him in your own words:</p>
+      <Link href="/" aria-label="Raasta home">
+        <Brand />
+      </Link>
+      <div className="page-intro pt-5">
+        <span className="eyebrow">A familiar voice, a tap away</span>
+        <h1>Hello, Saathi.</h1>
+        <p>Let’s set up Papa’s companion, together.</p>
+      </div>
+      <p>
+        A family member does this once, with Papa. Read this to him in your own
+        words:
+      </p>
       <div className="card space-y-3 text-lg" lang="hi">
         <p>
-          &quot;Papa, ye Saathi hai. Shaam ki sair par aapka phone aapki jagah Raasta ko bhejega, taaki agar aap raasta bhool jaayein to hum aapko
+          &quot;Papa, ye Saathi hai. Shaam ki sair par aapka phone aapki jagah
+          Raasta ko bhejega, taaki agar aap raasta bhool jaayein to hum aapko
           dhoondh sakein.&quot;
         </p>
-        <p>&quot;Jab aap ghar par hain, koi aapki jagah nahi dekh sakta. Saat din se purani jagah apne aap mit jaati hai.&quot;</p>
-        <p>&quot;Aap kuch bhi poochh sakte hain. Saathi wahi batayega jo humne likha hai.&quot;</p>
+        <p>
+          &quot;Jab aap ghar par hain, koi aapki jagah nahi dekh sakta. Saat din
+          se purani jagah apne aap mit jaati hai.&quot;
+        </p>
+        <p>
+          &quot;Aap kuch bhi poochh sakte hain. Saathi wahi batayega jo humne
+          likha hai.&quot;
+        </p>
       </div>
       <form
         className="card space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          saveDeviceSetup({ deviceKey: key.trim(), consentBy: by.trim(), consentAt: new Date().toISOString() });
+          saveDeviceSetup({
+            deviceKey: key.trim(),
+            consentBy: by.trim(),
+            consentAt: new Date().toISOString(),
+          });
           changed();
         }}
       >
         <label className="flex items-start gap-3 text-lg">
-          <input type="checkbox" className="mt-1.5 h-6 w-6" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+          <input
+            type="checkbox"
+            className="mt-1.5 h-6 w-6"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            required
+          />
           <span>
             Papa agreed <span className="hi">Papa ne haan kaha</span>
           </span>
         </label>
         <label className="block">
           Your name (who explained it to him)
-          <input className="field mt-1" value={by} onChange={(e) => setBy(e.target.value)} required placeholder="Priya" />
+          <input
+            className="field mt-1"
+            value={by}
+            onChange={(e) => setBy(e.target.value)}
+            required
+            placeholder="Priya"
+          />
         </label>
         <label className="block">
-          Device key {config.useMocks ? "(not needed on demo data)" : "(from the team chat; stays on this phone only)"}
+          Device key{" "}
+          {config.useMocks
+            ? "(not needed on demo data)"
+            : "(from the team chat; stays on this phone only)"}
           <input
             className="field mt-1"
             type="password"
@@ -86,21 +145,31 @@ function Consent() {
             required={!config.useMocks}
           />
         </label>
-        <p className="text-sm text-muted">Agreed on {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.</p>
+        <p className="text-sm text-muted">
+          Agreed on{" "}
+          {new Date().toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          .
+        </p>
         <button className="btn btn-primary w-full text-lg" disabled={!agreed}>
           Save and start Saathi
         </button>
       </form>
       <p className="text-sm text-muted">
-        Then: Chrome menu → &quot;Add to Home screen&quot;, so Papa opens Saathi like any other app. Background GPS comes from OwnTracks (see phone/OWNTRACKS.md),
-        not from this page.
+        Then: Chrome menu → &quot;Add to Home screen&quot;, so Papa opens Saathi
+        like any other app. Background GPS comes from OwnTracks (see
+        phone/OWNTRACKS.md), not from this page.
       </p>
     </main>
   );
 }
 
 // ---------------------------------------------------------------- Papa's screen
-type Phase = "idle" | "listening" | "thinking" | "answer" | "calling" | "called";
+type Phase =
+  "idle" | "listening" | "thinking" | "answer" | "calling" | "called";
 
 function Saathi({ setup }: { setup: DeviceSetup }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -130,7 +199,10 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
     rec.current = null;
     setPhase("thinking");
     try {
-      const res = await api.saathiAsk({ elder_id: "papa", audio_wav_base64: await blobToBase64(wav) });
+      const res = await api.saathiAsk({
+        elder_id: "papa",
+        audio_wav_base64: await blobToBase64(wav),
+      });
       show(res);
     } catch (e) {
       setPhase("idle");
@@ -164,7 +236,9 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
       stopTimer();
       timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
-      setMessage("Microphone nahi chala. Settings mein microphone ki ijaazat dijiye.");
+      setMessage(
+        "Microphone nahi chala. Settings mein microphone ki ijaazat dijiye.",
+      );
     }
   }
 
@@ -182,44 +256,56 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
 
   const listening = phase === "listening";
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-5 px-4 py-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-saffron">Saathi</h1>
+    <main className="saathi-main">
+      <header className="saathi-header">
+        <h1>
+          saathi<span>.</span>
+        </h1>
         <SettingsMenu setup={setup} />
       </header>
+
+      <p className="saathi-welcome">
+        Namaste, Papa.<small>Main yahin hoon. Aaraam se poochiye.</small>
+      </p>
 
       <button
         onClick={toggleAsk}
         disabled={phase === "thinking" || phase === "calling"}
-        className={`flex min-h-[38vh] flex-col items-center justify-center rounded-[2rem] px-6 text-center text-white shadow-lg transition ${
-          listening ? "bg-alert" : "bg-saffron"
-        } disabled:opacity-60`}
+        className={`saathi-ask ${listening ? "is-listening" : ""}`}
         aria-live="polite"
       >
-        <span className="text-6xl" aria-hidden>
-          {listening ? "●" : "🎙"}
+        <span className="saathi-button-icon" aria-hidden>
+          <Icon name={listening ? "sun" : "mic"} size={32} />
         </span>
-        <span className="mt-3 text-4xl font-bold leading-tight">
-          {listening ? "Bol dijiye… phir yahan dabaiye" : phase === "thinking" ? "Soch raha hoon…" : "Saathi se poochiye"}
+        <span className="text-3xl font-semibold leading-tight">
+          {listening
+            ? "Bol dijiye… phir yahan dabaiye"
+            : phase === "thinking"
+              ? "Soch raha hoon…"
+              : "Saathi se poochiye"}
         </span>
         <span className="mt-2 text-xl opacity-90">
-          {listening ? `${seconds} / ${Math.floor(MAX_SECONDS)} sec` : "Ask Saathi"}
+          {listening
+            ? `${seconds} / ${Math.floor(MAX_SECONDS)} sec`
+            : "Ask Saathi"}
         </span>
       </button>
 
       <button
         onClick={callMe}
         disabled={listening || phase === "thinking" || phase === "calling"}
-        className="flex min-h-[20vh] flex-col items-center justify-center rounded-[2rem] bg-leaf px-6 text-center text-white shadow-lg disabled:opacity-60"
+        className="saathi-call"
       >
-        <span className="text-5xl" aria-hidden>
-          📞
+        <span className="saathi-button-icon" aria-hidden>
+          <Icon name="phone" size={23} />
         </span>
-        <span className="mt-2 text-4xl font-bold">{phase === "calling" ? "Call lag raha hai…" : "Mujhe call karo"}</span>
+        <span className="text-3xl font-semibold">
+          {phase === "calling" ? "Call lag raha hai…" : "Mujhe call karo"}
+        </span>
         <span className="mt-1 text-xl opacity-90">Call me</span>
       </button>
 
-      <section className="min-h-[8rem] rounded-[1.5rem] bg-card p-5 text-2xl leading-snug" aria-live="polite">
+      <section className="saathi-answer" aria-live="polite">
         {message ? (
           <p>{message}</p>
         ) : phase === "called" ? (
@@ -228,21 +314,30 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
           <>
             <p className="font-semibold">{answer.answer_text}</p>
             {answer.audio_url && (
-              <button className="mt-3 text-lg underline" onClick={() => audio.current?.play().catch(() => undefined)}>
+              <button
+                className="mt-3 text-lg underline"
+                onClick={() => audio.current?.play().catch(() => undefined)}
+              >
                 Phir se suniye
               </button>
             )}
-            {!answer.audio_url && <p className="mt-2 text-base text-muted">Awaaz abhi nahi chal rahi; jawab upar likha hai.</p>}
+            {!answer.audio_url && (
+              <p className="mt-2 text-base text-muted">
+                Awaaz abhi nahi chal rahi; jawab upar likha hai.
+              </p>
+            )}
           </>
         ) : (
-          <p className="text-muted">Kuch bhi poochiye. Jaise: &quot;Priya kab aayegi?&quot;</p>
+          <p className="text-muted">
+            Kuch bhi poochiye. Jaise: &quot;Priya kab aayegi?&quot;
+          </p>
         )}
       </section>
 
-      <footer className="mt-auto rounded-2xl bg-alert px-4 py-3 text-white">
-        <a href="tel:112" className="flex items-center justify-between text-xl font-semibold">
+      <footer className="saathi-emergency">
+        <a href="tel:112">
           <span>Khatra ho to 112</span>
-          <span className="rounded-xl bg-white px-4 py-2 text-alert">112</span>
+          <span>112</span>
         </a>
       </footer>
     </main>
@@ -251,12 +346,16 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
 
 function friendly(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 0) return "Internet nahi mil raha. Thodi der baad phir dabaiye.";
-    if (e.status === 401) return "Phone ka setup poora nahi hai. Priya ko bataiye.";
+    if (e.status === 0)
+      return "Internet nahi mil raha. Thodi der baad phir dabaiye.";
+    if (e.status === 401)
+      return "Phone ka setup poora nahi hai. Priya ko bataiye.";
     // The server already writes these in simple Hindi (no_speech, stt_unavailable, llm_unavailable, call_failed).
     if (e.body.reason) return e.body.reason;
-    if (e.body.error === "call_failed") return "Call nahi lag paya. Thodi der baad phir dabaiye.";
-    if (e.body.error === "llm_unavailable") return "Saathi abhi jawab nahi de pa raha. Priya ko call kijiye.";
+    if (e.body.error === "call_failed")
+      return "Call nahi lag paya. Thodi der baad phir dabaiye.";
+    if (e.body.error === "llm_unavailable")
+      return "Saathi abhi jawab nahi de pa raha. Priya ko call kijiye.";
   }
   return `Kuch gadbad hui: ${errorText(e)}`;
 }
@@ -266,13 +365,18 @@ function SettingsMenu({ setup }: { setup: DeviceSetup }) {
   const [note, setNote] = useState<string | null>(null);
   return (
     <div className="relative" lang="en">
-      <button className="rounded-lg px-3 py-1 text-muted underline" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button
+        className="rounded-lg px-3 py-1 text-muted underline"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
         Family settings
       </button>
       {open && (
         <div className="card absolute right-0 z-10 mt-2 w-72 space-y-3 text-base shadow-lg">
           <p className="text-sm text-muted">
-            Consent recorded by {setup.consentBy} on {new Date(setup.consentAt).toLocaleDateString("en-IN")}.
+            Consent recorded by {setup.consentBy} on{" "}
+            {new Date(setup.consentAt).toLocaleDateString("en-IN")}.
           </p>
           {pushSupported() && (
             <button
@@ -292,7 +396,11 @@ function SettingsMenu({ setup }: { setup: DeviceSetup }) {
           <button
             className="btn btn-quiet w-full"
             onClick={() => {
-              if (window.confirm("Remove the device key and consent from this phone?")) {
+              if (
+                window.confirm(
+                  "Remove the device key and consent from this phone?",
+                )
+              ) {
                 clearDeviceSetup();
                 changed();
               }

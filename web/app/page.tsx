@@ -1,79 +1,223 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import Simulator from "@/components/Simulator";
+import Icon, { Brand, type IconName } from "@/components/Icon";
+import WalkScene from "@/components/WalkScene";
 import { Banner112 } from "@/components/ui";
 
-const RULES = [
+const FEATURES: {
+  icon: IconName;
+  title: string;
+  body: string;
+  note: string;
+}[] = [
   {
-    en: "Only something unusual raises an alarm",
-    body: "A Winter Risk Budget drains only when he is off his usual route, overdue, or his phone goes quiet. Dusk, cold and fog make it drain faster. A normal walk never alerts.",
+    icon: "walk",
+    title: "His routine. His freedom.",
+    body: "An ordinary walk stays ordinary. Raasta steps in when he strays from his route, is overdue, or his phone goes quiet.",
+    note: "Quiet by default",
   },
   {
-    en: "Privacy is written down as rules",
-    body: "Nobody sees where Papa is while he is home. During an alert, each person sees the map only once the ladder reaches them. Every view is recorded.",
+    icon: "shield",
+    title: "Care without hovering.",
+    body: "His location stays private at home and on a normal walk. During an alert, the map opens only for the people being asked to help.",
+    note: "Privacy built in",
   },
   {
-    en: "“Found” is proven by GPS",
-    body: "“Haan, theek hoon” on a call never closes an alert. Only his phone's GPS, confirmed home twice 60 s apart, does.",
-  },
-  {
-    en: "Repeated questions become a pattern for his doctor",
-    body: "Saathi answers from the family's Memory Book, the same calm answer every time, and times each question against sunset.",
+    icon: "heart",
+    title: "A familiar voice nearby.",
+    body: "A gentle nudge. A call on his wrist. Then family, a neighbour, and a guard, one step at a time, until someone is with him.",
+    note: "People before panic",
   },
 ];
 
 export default function Landing() {
   return (
-    <div>
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-        <span className="text-2xl font-bold text-saffron">Raasta</span>
-        <nav className="flex gap-4 text-sm">
-          <Link href="/saathi/" className="underline">
-            Saathi (Papa&apos;s phone)
+    <div className="landing">
+      <header className="landing-header">
+        <Link href="/" aria-label="Raasta home">
+          <Brand />
+        </Link>
+        <nav aria-label="Main navigation">
+          <a href="#how-it-works" className="landing-nav-link">
+            How it works
+          </a>
+          <Link href="/saathi/" className="landing-nav-link">
+            Meet Saathi
           </Link>
-          <Link href="/login/" className="underline">
-            Family login
+          <Link href="/login/" className="btn btn-pine">
+            Family space <Icon name="arrow" size={16} />
           </Link>
         </nav>
       </header>
-
-      <main className="mx-auto max-w-5xl space-y-10 px-4 pb-16">
-        <section className="pt-6">
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
-            Papa walks every winter evening. Raasta helps him get home before dark.
-          </h1>
-          <p className="mt-2 text-xl text-muted" lang="hi">
-            Raasta: sardiyon ki shaam, ghar tak ka saathi.
-          </p>
-          <p className="mt-4 max-w-3xl text-lg">
-            For a parent with early dementia: the phone in his pocket is the brain, a ₹1,500 Bluetooth-calling watch is what he notices, and AWS
-            enforces the safety rules in code.
-          </p>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-2xl font-bold">Walk Papa: try it, no login</h2>
-          <p className="max-w-3xl text-muted">
-            Replay a recorded walk around our campus, one GPS point per second (30× speed). Watch the budget, the wrist nudge, the call and the
-            family ladder.
-          </p>
-          <Simulator />
-        </section>
-
-        <section className="grid gap-4 sm:grid-cols-2">
-          {RULES.map((r) => (
-            <div key={r.en} className="card">
-              <h3 className="text-lg font-semibold">{r.en}</h3>
-              <p className="mt-1 text-muted">{r.body}</p>
+      <main>
+        <section className="hero page-width">
+          <div className="hero-copy">
+            <span className="eyebrow">
+              <span className="tiny-sun" /> Made for winter evenings
+            </span>
+            <h1>
+              A little freedom.
+              <br />A way back <em>home.</em>
+            </h1>
+            <p className="hero-description">
+              For the ones who showed us the way.
+              <br />A thoughtful walking companion for a parent with early
+              dementia, and a little peace of mind for the family.
+            </p>
+            <div className="hero-actions">
+              <a href="#try-raasta" className="btn btn-primary">
+                Take a walk with Papa <Icon name="arrow" size={18} />
+              </a>
+              <Link href="/saathi/" className="hero-secondary">
+                Meet his companion <Icon name="chevron" size={15} />
+              </Link>
             </div>
-          ))}
+            <p className="hero-hindi" lang="hi">
+              Sardiyon ki shaam, ghar tak ka saathi.
+            </p>
+            <div className="hero-reassurance">
+              <span>
+                <Icon name="shield" size={15} /> Private by default
+              </span>
+              <span>
+                <Icon name="heart" size={15} /> Family at the heart
+              </span>
+            </div>
+          </div>
+          <div className="hero-visual">
+            <div className="hero-note">
+              <Icon name="leaf" size={17} />
+              <span>
+                Some independence.
+                <br />
+                <strong>A lot of love.</strong>
+              </span>
+            </div>
+            <WalkScene />
+            <span className="hero-visual-footnote">
+              The familiar walk. The people he trusts.
+            </span>
+          </div>
         </section>
-
-        <Banner112 compact />
-        <p className="text-sm text-muted">
-          Not a medical device or an emergency service. If Papa leaves his phone at home, Raasta thinks he is home. Location history older than 7
-          days is deleted. Papa agreed to this at setup.
-        </p>
+        <div className="principle-strip">
+          <div className="page-width">
+            <span>
+              More ordinary evenings.
+              <br />
+              <strong>Less worrying from afar.</strong>
+            </span>
+            <p>
+              A phone in his pocket. A call on his wrist.
+              <br />A circle of care, only when he needs it.
+            </p>
+            <span className="strip-symbol">
+              <Icon name="sun" size={36} />
+            </span>
+          </div>
+        </div>
+        <section id="how-it-works" className="page-width features-section">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">Thoughtful by design</span>
+              <h2>
+                A helping hand.
+                <br />
+                Never a watchful eye.
+              </h2>
+            </div>
+            <p>
+              Growing older should still leave room for the small things that
+              make a day his own.
+            </p>
+          </div>
+          <div className="feature-grid">
+            {FEATURES.map((f, i) => (
+              <article className="feature-card" key={f.title}>
+                <div className="feature-top">
+                  <span className="icon-tile">
+                    <Icon name={f.icon} size={25} />
+                  </span>
+                  <span className="feature-number">0{i + 1}</span>
+                </div>
+                <h3>{f.title}</h3>
+                <p>{f.body}</p>
+                <span className="feature-note">
+                  {f.note}
+                  <Icon name="check" size={14} />
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section id="try-raasta" className="demo-section">
+          <div className="page-width">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">A walk tells the story</span>
+                <h2>Come along with Papa.</h2>
+                <p>
+                  Try an ordinary evening, then a wrong turn at dusk.
+                  <br />
+                  See when Raasta stays quiet, and when it reaches out.
+                </p>
+              </div>
+              <span className="demo-tag">
+                <span className="status-dot" /> Interactive demo · no login
+              </span>
+            </div>
+            <Simulator />
+          </div>
+        </section>
+        <section className="page-width companion-section">
+          <div className="companion-art" aria-hidden="true">
+            <span className="companion-orbit orbit-one" />
+            <span className="companion-orbit orbit-two" />
+            <div className="companion-core">
+              <Icon name="mic" size={42} />
+            </div>
+            <span className="voice-bar bar-one" />
+            <span className="voice-bar bar-two" />
+            <span className="voice-bar bar-three" />
+            <span className="companion-word">
+              saathi<span>.</span>
+            </span>
+          </div>
+          <div>
+            <span className="eyebrow">A familiar kind of company</span>
+            <h2>
+              Some questions need
+              <br />
+              the same kind answer.
+            </h2>
+            <p>
+              “Priya kab aayegi?” Saathi answers from the family’s Memory Book,
+              as patiently as the first time. Repeated questions become a
+              pattern you can share with his doctor.
+            </p>
+            <Link href="/saathi/" className="btn btn-pine">
+              Say hello to Saathi <Icon name="arrow" size={17} />
+            </Link>
+          </div>
+        </section>
+        <section className="page-width safety-section">
+          <Banner112 compact />
+          <p>
+            Raasta is not a medical device or an emergency service.
+            GPS-confirmed home entry closes an alert after a 60-second check; a
+            family admin can also close it with an audited reason once someone
+            is with Papa. If his phone stays home, Raasta thinks he is home.
+          </p>
+        </section>
       </main>
+      <footer className="landing-footer page-width">
+        <Link href="/" aria-label="Raasta home">
+          <Brand compact />
+        </Link>
+        <span>Made with care, for the way home.</span>
+        <Link href="/measure/">
+          Measure your walking loop <Icon name="arrow" size={14} />
+        </Link>
+      </footer>
     </div>
   );
 }
