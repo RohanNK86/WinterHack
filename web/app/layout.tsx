@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./refinements.css";
+import "./portals.css";
 
 export const metadata: Metadata = {
   title: "Raasta · a winter walk-home companion",

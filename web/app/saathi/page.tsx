@@ -1,6 +1,6 @@
 "use client";
 
-// Papa's Saathi PWA. Two huge buttons, nothing else to get wrong:
+// Papa's Saathi PWA. Two clear primary actions, with optional question shortcuts:
 //   "Saathi se poochiye" records his question (16 kHz WAV) -> POST /saathi/ask -> plays the answer.
 //   "Mujhe call karo"    -> POST /saathi/callback -> Raasta rings his phone, he answers on the watch.
 // First run: a family member records Papa's consent and enters the device key on his phone.
@@ -69,7 +69,10 @@ function Consent() {
   const [by, setBy] = useState("");
   const [key, setKey] = useState("");
   return (
-    <main className="mx-auto max-w-lg space-y-5 px-4 py-8" lang="en">
+    <main
+      className="saathi-setup mx-auto max-w-lg space-y-5 px-4 py-8"
+      lang="en"
+    >
       <Link href="/" aria-label="Raasta home">
         <Brand />
       </Link>
@@ -77,6 +80,10 @@ function Consent() {
         <span className="eyebrow">A familiar voice, a tap away</span>
         <h1>Hello, Saathi.</h1>
         <p>Let’s set up Papa’s companion, together.</p>
+      </div>
+      <div className="setup-reassurance">
+        <Icon name="heart" size={22} />
+        <span>A familiar voice. Set up with someone he trusts.</span>
       </div>
       <p>
         A family member does this once, with Papa. Read this to him in your own
@@ -244,6 +251,7 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
 
   async function callMe() {
     setMessage(null);
+    audio.current?.pause();
     setPhase("calling");
     try {
       await api.saathiCallback();
@@ -254,105 +262,241 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
     }
   }
 
+  async function askExample(question: string) {
+    setMessage(null);
+    audio.current?.pause();
+    setPhase("thinking");
+    try {
+      show(await api.saathiAsk({ elder_id: "papa", text: question }));
+    } catch (e) {
+      setPhase("idle");
+      setMessage(friendly(e));
+    }
+  }
+
   const listening = phase === "listening";
   return (
-    <main className="saathi-main">
+    <main className="saathi-main" data-phase={phase}>
       <header className="saathi-header">
-        <h1>
-          saathi<span>.</span>
-        </h1>
-        <SettingsMenu setup={setup} />
+        <Link href="/" aria-label="Raasta home">
+          <Brand compact />
+        </Link>
+        <div className="saathi-header-links">
+          <Link href="/home/">
+            Family space <Icon name="arrow" size={14} />
+          </Link>
+          <SettingsMenu setup={setup} />
+        </div>
       </header>
 
-      <p className="saathi-welcome">
-        Namaste, Papa.<small>Main yahin hoon. Aaraam se poochiye.</small>
-      </p>
-
-      <button
-        onClick={toggleAsk}
-        disabled={phase === "thinking" || phase === "calling"}
-        className={`saathi-ask ${listening ? "is-listening" : ""}`}
-        aria-live="polite"
-        aria-busy={phase === "thinking"}
-        data-phase={phase}
-      >
-        <span className="saathi-button-icon" aria-hidden>
-          {listening ? (
-            <span className="voice-activity">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
+      <div className="saathi-layout">
+        <section className="saathi-story">
+          <span className="saathi-wordmark">
+            saathi<span>.</span>
+          </span>
+          <div
+            className={`companion-orbit ${listening ? "is-listening" : ""}`}
+            aria-hidden="true"
+          >
+            <span className="companion-ring" />
+            <span className="companion-ring" />
+            <span className="companion-core">
+              <Icon name="heart" size={42} />
+              <span>saathi.</span>
             </span>
-          ) : (
-            <Icon name="mic" size={32} />
-          )}
-        </span>
-        <span className="text-3xl font-semibold leading-tight">
-          {listening
-            ? "Bol dijiye… phir yahan dabaiye"
-            : phase === "thinking"
-              ? "Soch raha hoon…"
-              : "Saathi se poochiye"}
-        </span>
-        <span className="mt-2 text-xl opacity-90">
-          {listening
-            ? `${seconds} / ${Math.floor(MAX_SECONDS)} sec`
-            : "Ask Saathi"}
-        </span>
-        {listening && (
-          <progress
-            className="recording-progress"
-            aria-label="Recording time"
-            max={MAX_SECONDS}
-            value={Math.min(seconds, MAX_SECONDS)}
-          />
-        )}
-      </button>
+            <span className="orbit-leaf">
+              <Icon name="leaf" size={21} />
+            </span>
+            <span className="orbit-spark">✦</span>
+          </div>
+          <h1 className="saathi-welcome">
+            Namaste, Papa.
+            <small>
+              Main yahin hoon.
+              <br />
+              Aaraam se poochiye.
+            </small>
+          </h1>
+          <p className="saathi-story-note">
+            A little company.
+            <br />A familiar kind of care.
+          </p>
+          <div className="saathi-trust-note">
+            <Icon name="book" size={20} />
+            <p>
+              Parivaar ki baatein.
+              <br />
+              <span>Jawab aapki Memory Book se.</span>
+            </p>
+          </div>
+        </section>
 
-      <button
-        onClick={callMe}
-        disabled={listening || phase === "thinking" || phase === "calling"}
-        className="saathi-call"
-      >
-        <span className="saathi-button-icon" aria-hidden>
-          <Icon name="phone" size={23} />
-        </span>
-        <span className="text-3xl font-semibold">
-          {phase === "calling" ? "Call lag raha hai…" : "Mujhe call karo"}
-        </span>
-        <span className="mt-1 text-xl opacity-90">Call me</span>
-      </button>
+        <div className="saathi-conversation">
+          <div className="saathi-section-heading">
+            <span className="eyebrow">Aapka saathi</span>
+            <span
+              className={`companion-status ${listening ? "is-listening" : ""}`}
+              role="status"
+            >
+              <span />
+              {listening
+                ? "Sun raha hoon"
+                : phase === "thinking"
+                  ? "Jawab dhoondh raha hoon"
+                  : phase === "calling"
+                    ? "Call lag raha hai"
+                    : "Aaraam se poochiye"}
+            </span>
+          </div>
+          <div className="saathi-actions">
+            <button
+              onClick={toggleAsk}
+              disabled={phase === "thinking" || phase === "calling"}
+              className={`saathi-ask ${listening ? "is-listening" : ""}`}
+              aria-live="polite"
+              aria-busy={phase === "thinking"}
+              data-phase={phase}
+            >
+              <span className="saathi-button-icon" aria-hidden>
+                {listening ? (
+                  <span className="voice-activity">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                ) : (
+                  <Icon name="mic" size={32} />
+                )}
+              </span>
+              <span className="text-3xl font-semibold leading-tight">
+                {listening
+                  ? "Bol dijiye… phir yahan dabaiye"
+                  : phase === "thinking"
+                    ? "Soch raha hoon…"
+                    : "Saathi se poochiye"}
+              </span>
+              <span className="mt-2 text-xl opacity-90">
+                {listening
+                  ? `${seconds} / ${Math.floor(MAX_SECONDS)} sec`
+                  : "Ask Saathi"}
+              </span>
+              {listening && (
+                <progress
+                  className="recording-progress"
+                  aria-label="Recording time"
+                  max={MAX_SECONDS}
+                  value={Math.min(seconds, MAX_SECONDS)}
+                />
+              )}
+            </button>
 
-      <section className="saathi-answer" aria-live="polite">
-        {message ? (
-          <p>{message}</p>
-        ) : phase === "called" ? (
-          <p>Aapka phone abhi bajega. Ghadi par baat kar lijiye.</p>
-        ) : answer && phase === "answer" ? (
-          <>
-            <p className="font-semibold">{answer.answer_text}</p>
-            {answer.audio_url && (
-              <button
-                className="mt-3 text-lg underline"
-                onClick={() => audio.current?.play().catch(() => undefined)}
-              >
-                Phir se suniye
-              </button>
-            )}
-            {!answer.audio_url && (
-              <p className="mt-2 text-base text-muted">
-                Awaaz abhi nahi chal rahi; jawab upar likha hai.
+            <button
+              onClick={callMe}
+              disabled={
+                listening || phase === "thinking" || phase === "calling"
+              }
+              className="saathi-call"
+            >
+              <span className="saathi-button-icon" aria-hidden>
+                <Icon name="watch" size={28} />
+              </span>
+              <span className="text-3xl font-semibold">
+                {phase === "calling" ? "Call lag raha hai…" : "Mujhe call karo"}
+              </span>
+              <span className="mt-1 text-xl opacity-90">Call me</span>
+              <span className="saathi-call-note">
+                Phone bajega. Ghadi par baat kijiye.
+              </span>
+            </button>
+          </div>
+
+          <div className="saathi-suggestions">
+            <p>
+              Ya yeh poochiye <span>Tap a question</span>
+            </p>
+            <div>
+              {[
+                "Abhi kitne baje hain?",
+                "Priya kab aayegi?",
+                "Ghar ka raasta?",
+              ].map((question) => (
+                <button
+                  key={question}
+                  onClick={() => void askExample(question)}
+                  disabled={
+                    listening || phase === "thinking" || phase === "calling"
+                  }
+                >
+                  {question}
+                  <Icon name="arrow" size={14} />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <section
+            className={`saathi-answer ${message ? "has-error" : ""}`}
+            aria-live="polite"
+            aria-atomic="true"
+            aria-busy={phase === "thinking"}
+          >
+            <div className="saathi-answer-heading">
+              <Icon name={phase === "called" ? "phone" : "heart"} size={17} />
+              <span>
+                {phase === "called"
+                  ? "A call for you"
+                  : message
+                    ? "Phir se koshish kijiye"
+                    : "Saathi ki baat"}
+              </span>
+            </div>
+            {message ? (
+              <p>{message}</p>
+            ) : phase === "called" ? (
+              <p>Aapka phone abhi bajega. Ghadi par baat kar lijiye.</p>
+            ) : answer && phase === "answer" ? (
+              <>
+                <p className="font-semibold">{answer.answer_text}</p>
+                {answer.audio_url && (
+                  <button
+                    className="mt-3 text-lg underline"
+                    onClick={() => audio.current?.play().catch(() => undefined)}
+                  >
+                    Phir se suniye
+                  </button>
+                )}
+                {!answer.audio_url && (
+                  <p className="mt-2 text-base text-muted">
+                    Awaaz abhi nahi chal rahi; jawab upar likha hai.
+                  </p>
+                )}
+              </>
+            ) : phase === "thinking" ? (
+              <p>Ek pal, Papa. Aapke liye jawab dhoondh raha hoon…</p>
+            ) : listening ? (
+              <p>Bol dijiye, Papa. Ho jaaye to upar dabaiye.</p>
+            ) : (
+              <p className="text-muted">
+                Baat karni hai? Hara button dabaiye.
+                <small className="saathi-answer-hint">
+                  Main parivaar ki likhi baaton se jawab doonga.
+                </small>
               </p>
             )}
-          </>
-        ) : (
-          <p className="text-muted">
-            Kuch bhi poochiye. Jaise: &quot;Priya kab aayegi?&quot;
-          </p>
-        )}
-      </section>
+          </section>
+          <div className="saathi-watch-guide">
+            <span className="icon-tile">
+              <Icon name="bluetooth" size={20} />
+            </span>
+            <div>
+              <strong>Phone paas. Saathi kalai par.</strong>
+              <p>Paired calling watch par call uthaiye. Beep ke baad boliye.</p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <footer className="saathi-emergency">
         <a href="tel:112">
@@ -386,11 +530,11 @@ function SettingsMenu({ setup }: { setup: DeviceSetup }) {
   return (
     <div className="relative" lang="en">
       <button
-        className="rounded-lg px-3 py-1 text-muted underline"
+        className="saathi-settings-trigger"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
-        Family settings
+        <Icon name="shield" size={16} /> Family settings
       </button>
       {open && (
         <div className="card absolute right-0 z-10 mt-2 w-72 space-y-3 text-base shadow-lg">
