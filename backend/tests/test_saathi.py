@@ -232,6 +232,25 @@ def test_real_bedrock_model_is_configured_with_the_guardrail(monkeypatch):
     assert (config["model_id"], config["guardrail_id"]) == ("global.amazon.nova-2-lite-v1:0", "gr-1")
 
 
+def test_hindi_script_question_is_romanized_for_the_model_and_the_guardrail_but_logged_as_heard(table, monkeypatch):
+    """Transcribe answers in Devanagari; the grounding check scored that 0.52-0.58, so it must see Roman script."""
+    heard = "प्रिया कब आएगी"
+    seen = {}
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(saathi, "_romanize", lambda text: "Priya kab aayegi?")
+    monkeypatch.setattr(saathi, "_guardrail_accepts", lambda question, source, answer: seen.setdefault("q", question) or True)
+    result = saathi.ask("papa", heard, model=FakeModel(READ, cite("mem-visit-priya"), GOOD))
+    assert seen["q"] == "Priya kab aayegi?"
+    assert result["answer_text"] == GOOD
+    assert rows(table, "Q#")[0]["question_text"] == heard
+
+
+def test_roman_question_is_not_sent_for_romanizing(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(saathi, "_romanize", lambda text: (_ for _ in ()).throw(AssertionError("not needed")))
+    saathi.ask("papa", "Priya kab aayegi?", model=FakeModel(READ, cite("mem-visit-priya"), GOOD))
+
+
 def test_prompt_asks_for_near_verbatim_answers():
     """The Guardrail's grounding check scored 0.17 when Claude dropped "(Saturday)" and added "ko"."""
     assert "bracket ke andar ke shabd bhi" in saathi.SYSTEM_PROMPT
