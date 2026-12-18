@@ -309,6 +309,10 @@ class RaastaStack(Stack):
         stage.add_property_override("DefaultRouteSettings", {"ThrottlingBurstLimit": 20, "ThrottlingRateLimit": 10})
         stage.add_property_override("RouteSettings", {"POST /sim/ping": {"ThrottlingBurstLimit": 5, "ThrottlingRateLimit": 5}})
 
+        # ---------------------------------------------------------------- Twilio webhook URLs and signatures
+        for f in (api_fn, notify_fn):
+            f.add_environment("PUBLIC_BASE_URL", http.api_endpoint)
+
         # ---------------------------------------------------------------- ops (Subhash extends)
         dash = cw.Dashboard(self, "Dashboard", dashboard_name="raasta")
         dash.add_widgets(

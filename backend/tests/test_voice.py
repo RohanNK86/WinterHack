@@ -145,6 +145,7 @@ def test_callback_route(world):
     world.calls.create.side_effect = RuntimeError
     r = api.post("/saathi/callback", json={"elder_id": "papa"}, headers=DEVICE)
     assert (r.status_code, r.json()["error"]) == (503, "call_failed")
+    assert r.json()["reason"].startswith("Call nahi lag paya")
 
 
 # --- webhook security
