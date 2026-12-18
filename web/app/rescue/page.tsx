@@ -11,6 +11,8 @@ import { metres, timeIST } from "@/lib/format";
 import { useMockScenario, usePoll, useUser } from "@/lib/hooks";
 import { setMockScenario } from "@/lib/mocks";
 import type { ElderLocation, Incident } from "@/lib/types";
+import PageIntro from "@/components/PageIntro";
+import Icon from "@/components/Icon";
 
 export default function RescuePage() {
   return (
@@ -31,22 +33,40 @@ function RescueContent() {
 
   return (
     <>
-      <div className="page-intro">
-        <span className="eyebrow">When a little help matters</span>
-        <h1>Let’s bring him home.</h1>
-        <p>Your next steps, the people helping, and the route back.</p>
-      </div>
+      <PageIntro
+        eyebrow="When a little help matters"
+        title="Let’s bring him home."
+        description="Your next steps, the people helping, and the route back."
+        icon="heart"
+      />
       <Banner112 />
       {config.useMocks && <ScenarioToggle />}
 
-      <section className="card space-y-4">
-        <h1 className="text-3xl font-bold">
+      <section
+        className={`card rescue-summary space-y-4 ${incident ? "has-incident" : ""}`}
+      >
+        <span className="rescue-summary-label">
+          <Icon name={incident ? "bell" : "shield"} size={18} />
+          {status.data
+            ? incident
+              ? "Your circle is reaching out"
+              : "Room for an ordinary evening"
+            : "Checking Papa’s status"}
+        </span>
+        <h2 className="text-3xl font-bold">
           {incident ? (
             <Bi en="Papa is not home yet" hi="Papa abhi ghar nahi pahunche" />
           ) : (
-            <Bi en="No alert right now" hi="Abhi koi alert nahi" />
+            <Bi
+              en={
+                status.data
+                  ? "No alert right now"
+                  : "Getting the latest update…"
+              }
+              hi={status.data ? "Abhi koi alert nahi" : "Ek pal…"}
+            />
           )}
-        </h1>
+        </h2>
         {status.error ? (
           <Notice tone="error">
             Could not load the alert: {errorText(status.error)}
@@ -56,8 +76,8 @@ function RescueContent() {
           <>
             <p className="text-muted">
               Alert opened {timeIST(incident.opened_at)}. It closes only when
-              his phone&apos;s GPS confirms he is home: not a phone call, not a
-              button.
+              his phone&apos;s GPS confirms he is home, or an authorised family
+              admin records a closure reason.
             </p>
             <Ladder stage={incident.stage} />
             {incident.notified && incident.notified.length > 0 && (
@@ -120,19 +140,31 @@ function LocationCard({
 }) {
   if (error instanceof ApiError && error.status === 403) {
     return (
-      <section className="card bg-leaf-soft">
-        <span className="eyebrow">A little space is a good thing</span>
-        <h2 className="mt-3 text-xl font-semibold">
-          {error.body.reason ?? "Live location is private."}
-        </h2>
-        <p className="mt-1 text-muted" lang="hi">
-          Papa ki jagah abhi nijee hai.
-        </p>
-        <p className="mt-2 text-sm text-muted">
-          Decided by the privacy rule{" "}
-          <code>{error.body.policy ?? "cedar"}</code>. The map unlocks for you
-          only during an alert that has reached you.
-        </p>
+      <section className="card privacy-scene">
+        <div className="privacy-scene-art" aria-hidden="true">
+          <span />
+          <span />
+          <div>
+            <Icon name="shield" size={38} />
+          </div>
+        </div>
+        <div>
+          <span className="eyebrow">A little space is a good thing</span>
+          <h2 className="mt-3 text-xl font-semibold">
+            {error.body.reason ?? "Live location is private."}
+          </h2>
+          <p className="mt-1 text-muted" lang="hi">
+            Papa ki jagah abhi nijee hai.
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            The map opens only during an alert that has reached you. An ordinary
+            walk stays his own.
+          </p>
+          <span className="privacy-scene-label">
+            <Icon name="check" size={14} />
+            Privacy rule applied
+          </span>
+        </div>
       </section>
     );
   }

@@ -13,6 +13,7 @@ import type { ElderStatus } from "@/lib/types";
 import { startRecording, type Recording } from "@/lib/wav";
 import Icon from "@/components/Icon";
 import HomeIllustration from "@/components/HomeIllustration";
+import PageIntro from "@/components/PageIntro";
 
 export default function HomePage() {
   return (
@@ -29,16 +30,12 @@ function HomeContent() {
 
   return (
     <>
-      <div className="page-intro">
-        <span className="eyebrow">
-          <Icon name="sun" size={14} />
-          Your circle of care
-        </span>
-        <h1>A little peace of mind.</h1>
-        <p>
-          Papa’s everyday moments, and the people who make them feel like home.
-        </p>
-      </div>
+      <PageIntro
+        eyebrow="Your circle of care"
+        title="A little peace of mind."
+        description="Papa’s everyday moments, and the people who make them feel like home."
+        icon="sun"
+      />
       {status.data?.state === "ALERT" && <Banner112 />}
       {status.error ? (
         <Notice tone="error">
@@ -69,13 +66,19 @@ function HomeContent() {
           </span>
           <Icon name="arrow" size={16} />
         </a>
-        <Link href="/doctor/">
+        <Link href={family ? "/doctor/" : "/rescue/"}>
           <span className="quick-action-icon">
-            <Icon name="chart" size={19} />
+            <Icon name={family ? "chart" : "heart"} size={19} />
           </span>
           <span>
-            <strong>Notice the little patterns</strong>
-            <small>A view of his week, for the doctor</small>
+            <strong>
+              {family ? "Notice the little patterns" : "Be part of his circle"}
+            </strong>
+            <small>
+              {family
+                ? "A view of his week, for the doctor"
+                : "Respond when the alert reaches you"}
+            </small>
           </span>
           <Icon name="arrow" size={16} />
         </Link>
@@ -309,6 +312,11 @@ function MemoryBook() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
+  const items = facts.data?.items ?? [];
+  const visible = items.filter(
+    (fact) => filter === "all" || fact.topic === filter,
+  );
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -345,12 +353,21 @@ function MemoryBook() {
           <h2 className="font-semibold">
             <Bi en="The Memory Book" hi="Yaadon ki kitaab" />
           </h2>
+          {facts.data && (
+            <span className="memory-count">
+              {items.length} {items.length === 1 ? "memory" : "memories"}
+            </span>
+          )}
         </div>
         <p className="text-muted">
           Saathi answers Papa only from these facts. Write them the way you
           would say them to him. If nothing here fits, Saathi says &quot;Pakka
           nahi pata, Priya se poochte hain.&quot;
         </p>
+      </div>
+      <div className="memory-composer-label">
+        <Icon name="leaf" size={15} />
+        <span>A small detail can make his day feel familiar.</span>
       </div>
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto]">
         <label className="sr-only" htmlFor="topic">
@@ -380,20 +397,42 @@ function MemoryBook() {
           onChange={(e) => setText(e.target.value)}
         />
         <button className="btn btn-primary" disabled={busy || !text.trim()}>
-          Add
+          {busy ? "Saving…" : "Add memory"}
         </button>
       </form>
       {error && <Notice tone="error">{error}</Notice>}
       {facts.error ? (
         <Notice tone="error">{errorText(facts.error)}</Notice>
       ) : null}
-      <ul className="divide-y divide-line">
-        {(facts.data?.items ?? []).map((f) => (
+      <div className="memory-filters" aria-label="Filter memories by topic">
+        <button
+          type="button"
+          aria-pressed={filter === "all"}
+          onClick={() => setFilter("all")}
+        >
+          All memories
+        </button>
+        {TOPICS.filter((t) => items.some((f) => f.topic === t.id)).map((t) => (
+          <button
+            type="button"
+            key={t.id}
+            aria-pressed={filter === t.id}
+            onClick={() => setFilter(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <ul className="memory-list">
+        {visible.map((f) => (
           <li
             key={f.fact_id}
             className="flex items-start justify-between gap-4 py-3"
           >
             <div>
+              <span className="memory-topic">
+                {TOPICS.find((t) => t.id === f.topic)?.label ?? f.topic}
+              </span>
               <p className="text-lg">{f.fact_text}</p>
               <p className="text-sm text-muted">
                 {TOPICS.find((t) => t.id === f.topic)?.label ?? f.topic} ·{" "}
@@ -409,8 +448,16 @@ function MemoryBook() {
             </button>
           </li>
         ))}
-        {facts.data && facts.data.items.length === 0 && (
-          <li className="py-3 text-muted">No facts yet.</li>
+        {facts.data && visible.length === 0 && (
+          <li className="memory-empty">
+            <Icon name="book" size={28} />
+            <strong>
+              {items.length
+                ? "No memories in this topic yet."
+                : "Every familiar detail starts with you."}
+            </strong>
+            <p>Add a visit, a routine, or a comforting detail above.</p>
+          </li>
         )}
       </ul>
     </section>

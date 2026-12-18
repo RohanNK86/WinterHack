@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { isAdmin, signOut } from "@/lib/auth";
+import { isAdmin, isFamily, signOut } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { useUser } from "@/lib/hooks";
 import Icon, { Brand, type IconName } from "./Icon";
@@ -14,10 +14,17 @@ const LINKS: {
   hi: string;
   icon: IconName;
   admin?: boolean;
+  family?: boolean;
 }[] = [
   { href: "/home/", en: "Overview", hi: "Ghar", icon: "home" },
   { href: "/rescue/", en: "Help & rescue", hi: "Madad", icon: "pin" },
-  { href: "/doctor/", en: "Doctor’s notes", hi: "Sehat", icon: "chart" },
+  {
+    href: "/doctor/",
+    en: "Doctor’s notes",
+    hi: "Sehat",
+    icon: "chart",
+    family: true,
+  },
   {
     href: "/audit/",
     en: "Privacy record",
@@ -53,15 +60,27 @@ export default function FamilyShell({
   const title =
     LINKS.find((l) => path?.startsWith(l.href.replace(/\/$/, "")))?.en ??
     "Family space";
+  const role = user.groups.includes("familyadmin")
+    ? "Family admin"
+    : user.groups.includes("family")
+      ? "Family"
+      : user.groups.includes("neighbour")
+        ? "Neighbour"
+        : "Guard";
   return (
     <div className="family-app">
+      <a className="portal-skip" href="#main-content">
+        Skip to content
+      </a>
       <aside className="family-sidebar">
         <Link href="/" aria-label="Raasta home">
           <Brand light />
         </Link>
         <p className="sidebar-label">YOUR CIRCLE OF CARE</p>
         <nav className="family-nav" aria-label="Main">
-          {LINKS.filter((l) => !l.admin || isAdmin(user)).map((l) => {
+          {LINKS.filter(
+            (l) => (!l.admin || isAdmin(user)) && (!l.family || isFamily(user)),
+          ).map((l) => {
             const active = path?.startsWith(l.href.replace(/\/$/, ""));
             return (
               <Link
@@ -94,7 +113,7 @@ export default function FamilyShell({
             Open Saathi <Icon name="arrow" size={16} />
           </Link>
         </div>
-        <Link className="sidebar-demo" href="/#try-raasta">
+        <Link className="sidebar-demo" href="/#walk">
           <Icon name="walk" size={18} /> Take a demo walk{" "}
           <Icon name="arrow" size={15} />
         </Link>
@@ -104,7 +123,7 @@ export default function FamilyShell({
           </span>
           <span className="sidebar-user">
             {user.username}
-            <small>Your family space</small>
+            <small>{role}</small>
           </span>
           <button
             title="Sign out"
@@ -125,14 +144,24 @@ export default function FamilyShell({
             <Icon name="chevron" size={12} />
             <strong>{title}</strong>
           </div>
-          <span
-            className={`workspace-mode ${config.useMocks ? "is-demo" : ""}`}
-          >
-            <span className="status-dot" />
-            {config.useMocks ? "Demo data" : "API mode"}
-          </span>
+          <div className="workspace-tools">
+            <Link
+              href="/saathi/"
+              className="workspace-saathi"
+              aria-label="Meet Saathi"
+            >
+              <Icon name="mic" size={15} /> Meet Saathi
+            </Link>
+            <span className="workspace-role">{role}</span>
+            <span
+              className={`workspace-mode ${config.useMocks ? "is-demo" : ""}`}
+            >
+              <span className="status-dot" />
+              {config.useMocks ? "Demo data" : "Live data"}
+            </span>
+          </div>
         </header>
-        <main id="main-content" className="workspace-main">
+        <main id="main-content" className="workspace-main" tabIndex={-1}>
           {children}
         </main>
         <footer className="workspace-footer">

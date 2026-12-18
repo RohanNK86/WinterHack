@@ -8,6 +8,7 @@ import { shiftWeek, thisMonday } from "@/lib/format";
 import { usePoll } from "@/lib/hooks";
 import type { SundowningReport } from "@/lib/types";
 import Icon from "@/components/Icon";
+import PageIntro from "@/components/PageIntro";
 
 export default function DoctorPage() {
   return (
@@ -30,15 +31,21 @@ function DoctorContent() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="page-intro">
-          <span className="eyebrow">The little things, over time</span>
-          <h1>For Papa’s doctor.</h1>
-          <p lang="hi">
-            Doctor ke liye · A pattern to share, a conversation to start.
-          </p>
+      <PageIntro
+        eyebrow="The little things, over time"
+        title="For Papa’s doctor."
+        description="A pattern to share. A conversation to start. Doctor ke liye."
+        icon="chart"
+      />
+      <div className="report-toolbar">
+        <div>
+          <Icon name="clock" size={20} />
+          <span>
+            <strong>One week at a time</strong>
+            <small>Choose a week to explore his conversations.</small>
+          </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="report-week-picker">
           <button
             className="btn btn-quiet"
             onClick={() => setWeek(shiftWeek(week, -1))}
