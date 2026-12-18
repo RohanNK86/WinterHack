@@ -140,6 +140,9 @@ def _ingest(elder_id, ping):
         ],
     )
     if response.get("Errors"):
+        # Keep the provider's reason in the logs (no coordinates) so a failed sample can be diagnosed.
+        log.error("Location position update rejected for %s: %s", elder_id,
+                  [e.get("Error") for e in response["Errors"]])
         raise HTTPException(502, detail={"error": "LOCATION_FAILED", "reason": "Position update failed"})
     membership = geofence_membership(elder_id, ping.lat, ping.lon)
     # The simulator uses the very same AWS polygon evidence as the phone.
