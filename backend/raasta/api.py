@@ -12,9 +12,11 @@ import base64
 import binascii
 import logging
 import os
+from datetime import date, datetime
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,7 +24,7 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from raasta import memory, mocks, push, rescue, sim, speech, store
+from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning, voice
 
 log = logging.getLogger("raasta.api")
 
@@ -33,12 +35,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def _mock_or_todo(name: str, owner: str):
-    if mocks.use_mocks():
-        return mocks.load(name)
-    raise HTTPException(status_code=501, detail=f"TODO({owner}): not implemented yet")
 
 
 @app.exception_handler(HTTPException)
@@ -80,6 +76,10 @@ class SaathiQuestion(BaseModel):
     audio_s3_key: str | None = Field(default=None, max_length=300)
     audio_wav_base64: str | None = Field(default=None, max_length=speech.MAX_WAV_BYTES * 4 // 3 + 4)
     channel: str = Field(default="PWA", pattern=r"^[A-Za-z_]{1,20}$")
+
+
+class SaathiCallback(BaseModel):
+    elder_id: str = "papa"
 
 
 class PushSubscribe(BaseModel):
@@ -270,7 +270,10 @@ def _question_text(body: SaathiQuestion) -> str:
             wav = base64.b64decode(body.audio_wav_base64, validate=True)
         text = speech.transcribe(wav)
     except (speech.InvalidAudio, binascii.Error) as exc:
-        raise HTTPException(422, detail={"error": "invalid_audio", "reason": str(exc)}) from exc
+        log.warning("Recording rejected: %s", exc)   # Papa sees the reason, so it stays simple and in Hindi
+        raise HTTPException(
+            422, detail={"error": "invalid_audio", "reason": "Recording theek nahi aayi. Phir se boliye."}
+        ) from exc
     except Exception as exc:
         log.exception("Transcribe failed")
         raise HTTPException(
@@ -282,15 +285,33 @@ def _question_text(body: SaathiQuestion) -> str:
 
 
 @app.post("/saathi/callback")
-def saathi_callback(body: dict):
-    # TODO(chaithanya): Twilio outbound call to Papa's phone with flow=saathi.
-    return {"ok": True, "call_sid": "CA-mock"} if mocks.use_mocks() else _mock_or_todo("", "chaithanya")
+def saathi_callback(body: SaathiCallback, request: Request):
+    if mocks.use_mocks():
+        return {"ok": True, "call_sid": "CA-mock"}
+    sim.device_auth(request.headers.get("authorization"))
+    if body.elder_id != "papa":
+        rescue.fail(403, "FORBIDDEN", "This device belongs to another elder")
+    try:
+        return {"ok": True, "call_sid": voice.call_papa("papa", None, "saathi")}
+    except voice.CallFailed as exc:
+        log.error("Callback failed: %s", exc)
+        raise HTTPException(
+            503, detail={"error": "call_failed", "reason": "Call nahi lag paya. Thodi der baad phir dabaiye."}
+        ) from exc
 
 
 @app.post("/twilio/voice/{flow}")
 async def twilio_voice(flow: str, request: Request):
-    # TODO(chaithanya): validate X-Twilio-Signature; return TwiML for ask-papa | saathi | responder.
-    raise HTTPException(status_code=501, detail="TODO(chaithanya)")
+    if flow not in voice.FLOWS:
+        rescue.fail(404, "NOT_FOUND", "Unknown voice flow")
+    body = await request.body()
+    form = await run_in_threadpool(
+        voice.signed_by_twilio, flow, request.url.query, body, request.headers.get("x-twilio-signature")
+    )
+    if form is None:
+        rescue.fail(403, "FORBIDDEN", "Not signed by Twilio")
+    twiml = await run_in_threadpool(voice.handle, flow, dict(request.query_params), form)
+    return Response(twiml, media_type="application/xml")
 
 
 @app.post("/push/subscribe")
@@ -352,9 +373,11 @@ def voice_greeting(request: Request, elder: str = "papa"):
 
 
 @app.get("/reports/sundowning")
-def sundowning(week: str | None = None):
-    # TODO(chaithanya): aggregate Q# rows by minutes_from_sunset (raasta.sundowning).
-    return _mock_or_todo("sundowning_report", "chaithanya")
+def sundowning_report(request: Request, week: date | None = None, elder: str = "papa"):
+    if mocks.use_mocks():
+        return mocks.load("sundowning_report")
+    rescue.check(elder, rescue.identity(request), "ReadMemoryBook", "Elder", elder)
+    return sundowning.report(elder, week or sundowning.monday(datetime.now(memory.IST).date()))
 
 
 handler = Mangum(app, lifespan="off")

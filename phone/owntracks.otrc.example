@@ -1,0 +1,15 @@
+{
+  "_type": "configuration",
+  "mode": 3,
+  "url": "https://<api-id>.execute-api.ap-south-1.amazonaws.com/gps/ping",
+  "auth": true,
+  "username": "papa",
+  "password": "<device key from team chat - fill in on the phone only>",
+  "deviceId": "pp",
+  "tid": "pp",
+  "monitoring": 2,
+  "moveModeLocatorInterval": 15,
+  "locatorDisplacement": 0,
+  "locatorPriority": 3,
+  "pubExtendedData": true
+}

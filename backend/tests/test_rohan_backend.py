@@ -198,6 +198,85 @@ def test_out_of_order_fences_ignored(live):
     assert store.get_profile("papa")["home_enter_pending_at"] == sim.iso(T + 100)
 
 
+@pytest.mark.parametrize("status", ["ACTIVE_OUTSIDE_HOME", "WITH_RESPONDER"])
+def test_home_closure_notifies_alerted_responders_once(live, monkeypatch, status):
+    opened()
+    store.update_incident("papa", "inc-test", status=status)
+    store.add_notified("papa", "inc-test", "sharma-ji")
+    saved_states = []
+
+    def delivered(*args):
+        profile = store.get_profile("papa")
+        saved_states.append((store.get_incident("papa", "inc-test")["status"],
+                             profile["inside_home"], profile["active_incident_id"]))
+
+    alert = Mock(side_effect=delivered)
+    monkeypatch.setattr(sim.push, "family_alert", alert)
+    fence("ENTER", T)
+    assert not geofence_event.confirm_home("papa", T + 59, True)
+    alert.assert_not_called()
+    assert geofence_event.confirm_home("papa", T + 60, True)
+    alert.assert_called_once_with(
+        "papa", ["priya", "sharma-ji"], "Papa is home",
+        "GPS confirmed Papa is home. This incident is closed.", "/home",
+    )
+    assert saved_states == [("CLOSED", True, None)]
+    assert not geofence_event.confirm_home("papa", T + 90, True)
+    assert alert.call_count == 1
+    audit = [row for row in store.query_rows("papa", "AUDIT#") if row["action"] == "NotifyFamily"]
+    assert len(audit) == 1 and audit[0]["decision"] == "ALLOW"
+    assert audit[0]["principal"] == "System::geofence-handler"
+
+
+def test_home_push_failure_keeps_incident_closed(live, monkeypatch, caplog):
+    opened()
+    alert = Mock(side_effect=RuntimeError("private provider endpoint"))
+    monkeypatch.setattr(sim.push, "family_alert", alert)
+    fence("ENTER", T)
+    assert geofence_event.confirm_home("papa", T + 60, True)
+    incident = store.get_incident("papa", "inc-test")
+    assert incident["status"] == "CLOSED"
+    assert store.get_profile("papa")["inside_home"]
+    assert store.get_profile("papa")["active_incident_id"] is None
+    assert any(row["event"] == "DELIVERY_FAILED" for row in incident["timeline"])
+    assert "private provider endpoint" not in caplog.text + json.dumps(incident["timeline"])
+    assert json.loads(live[2].send_task_success.call_args.kwargs["output"]) == {"outcome": "HOME"}
+    assert live[3].put_events.call_args.kwargs["Entries"][0]["DetailType"] == "Raasta.IncidentClosed"
+
+
+def test_home_push_cedar_denial_is_audited_without_blocking_closure(live, monkeypatch):
+    opened()
+    authorize = authz.authorize
+
+    def deny_notification(principal, action, resource_type, resource_id, ctx):
+        if action == "NotifyFamily":
+            return authz.Decision(False, (), "local")
+        return authorize(principal, action, resource_type, resource_id, ctx)
+
+    monkeypatch.setattr(authz, "authorize", deny_notification)
+    alert = Mock()
+    monkeypatch.setattr(sim.push, "family_alert", alert)
+    fence("ENTER", T)
+    assert geofence_event.confirm_home("papa", T + 60, True)
+    alert.assert_not_called()
+    assert store.get_profile("papa")["inside_home"]
+    assert store.get_incident("papa", "inc-test")["status"] == "CLOSED"
+    audit = [row for row in store.query_rows("papa", "AUDIT#") if row["action"] == "NotifyFamily"]
+    assert len(audit) == 1 and audit[0]["decision"] == "DENY"
+
+
+@pytest.mark.parametrize("has_incident", [False, True])
+def test_home_confirmation_without_alerted_responders_sends_no_push(live, monkeypatch, has_incident):
+    if has_incident:
+        opened()
+        store.update_incident("papa", "inc-test", notified=[])
+    alert = Mock()
+    monkeypatch.setattr(sim.push, "family_alert", alert)
+    fence("ENTER", T)
+    assert geofence_event.confirm_home("papa", T + 60, True)
+    alert.assert_not_called()
+
+
 def test_status_is_private_and_tokens_never_exposed(live):
     client, *_ = live
     opened("papa-demo")

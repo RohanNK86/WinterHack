@@ -51,6 +51,20 @@ def greeting_key(elder_id: str) -> str:
     return f"greetings/{elder_id}/daughter.wav"
 
 
+def has_greeting(elder_id: str) -> bool:
+    return _exists(greeting_key(elder_id))
+
+
+def _exists(key: str) -> bool:
+    try:
+        _s3().head_object(Bucket=_bucket(), Key=key)
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+    return True
+
+
 def greeting_upload_url(elder_id: str) -> str:
     """The browser must PUT with Content-Type: audio/wav, which is part of the signature."""
     params = {"Bucket": _bucket(), "Key": greeting_key(elder_id), "ContentType": "audio/wav"}
@@ -74,18 +88,13 @@ def say(text: str) -> str:
     """Speak Hindi/Hinglish with Polly and return the S3 key. The same words are synthesized only once."""
     voice = os.environ.get("POLLY_VOICE", "Kajal")
     key = f"saathi/{hashlib.sha256(f'{voice}|{text}'.encode()).hexdigest()}.mp3"
-    s3 = _s3()
-    try:
-        s3.head_object(Bucket=_bucket(), Key=key)
+    if _exists(key):
         return key
-    except ClientError as e:
-        if e.response["Error"]["Code"] not in ("404", "NoSuchKey", "NotFound"):
-            raise
     polly = boto3.client("polly", region_name=_region(), config=_AWS)
     audio = polly.synthesize_speech(
         Text=text, VoiceId=voice, Engine="neural", LanguageCode="hi-IN", OutputFormat="mp3"
     )["AudioStream"].read()
-    s3.put_object(Bucket=_bucket(), Key=key, Body=audio, ContentType="audio/mpeg")
+    _s3().put_object(Bucket=_bucket(), Key=key, Body=audio, ContentType="audio/mpeg")
     return key
 
 

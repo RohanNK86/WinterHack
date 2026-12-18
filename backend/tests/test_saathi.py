@@ -190,7 +190,7 @@ def test_directions_home():
 
 def test_directions_unavailable_are_never_invented():
     model = FakeModel(("get_directions_home", {}), cite("directions", "home"), "Papa, baayein mudiye.")
-    assert unknown(saathi.ask("papa", "Ghar kaise jaun?", model=model))
+    assert unknown(saathi.ask("papa", "Ghar kaise jaun?", model=model, directions=None))
 
 
 @pytest.mark.parametrize("action,accepted", [("NONE", True), ("GUARDRAIL_INTERVENED", False)])
@@ -251,3 +251,34 @@ def test_time_comes_from_the_clock_not_the_model(table, monkeypatch):
     assert ask(right) == spoken(right)
     assert unknown(ask("Papa, abhi 7:45 baje hain."))
     assert rows(table, "Q#")[0]["topic"] == "time"
+
+
+@pytest.mark.parametrize("hour", ["gyaarah", "gyarah", "eleven", "ग्यारह", "ek", "do", "saadhe das", "saadhe 10", "११"])
+def test_changed_hour_in_words_is_rejected(hour):
+    model = FakeModel(READ, cite("mem-visit-priya"), f"Papa, Priya Shanivaar ko subah {hour} baje aayegi.")
+    assert unknown(saathi.ask("papa", "Priya kab aayegi?", model=model))
+
+
+@pytest.mark.parametrize("answer", [
+    "Papa, Priya Shanivaar ko subah das baje aayegi.",
+    "Papa, Priya Shanivaar ko subah दस baje aayegi.",
+    "Ek baat bataun Papa? Priya Shanivaar ko subah 10 baje aayegi.",
+])
+def test_same_hour_in_words_is_accepted(answer):
+    assert saathi.ask("papa", "?", model=FakeModel(READ, cite("mem-visit-priya"), answer))["answer_text"] == answer
+
+
+def test_medicine_time_must_be_exact():
+    for answer, ok in (("Papa, shaam ki dawai 8 baje, khaane ke baad.", True), ("Papa, dawai nau baje hai.", False)):
+        result = saathi.ask("papa", "Dawai kab?", model=FakeModel(READ, cite("mem-meds-evening", "medicine"), answer))
+        assert result["grounded"] is ok
+
+
+def test_bedrock_blocking_medical_advice_gives_the_safe_line():
+    """When the guardrail blocks, Bedrock ends with guardrail_intervened. Its text must not reach Papa as an answer."""
+    class Blocked(FakeModel):
+        async def stream(self, *args, **kwargs):
+            async for event in super().stream(*args, **kwargs):
+                yield {"messageStop": {"stopReason": "guardrail_intervened"}} if "messageStop" in event else event
+
+    assert unknown(saathi.ask("papa", "Do goli le loon?", model=Blocked("Haan Papa, le lijiye.")))

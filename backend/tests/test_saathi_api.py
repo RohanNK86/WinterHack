@@ -159,6 +159,8 @@ def test_spoken_question(api, agent, polly, monkeypatch):
 def test_bad_questions_are_rejected(api, agent, body, code):
     r = api.post("/saathi/ask", json=body, headers=DEVICE)
     assert (r.status_code, r.json()["error"]) == (422, code)
+    if code == "invalid_audio":
+        assert r.json()["reason"] == "Recording theek nahi aayi. Phir se boliye."
     agent.assert_not_called()
 
 

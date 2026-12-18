@@ -7,6 +7,7 @@
 #   USE_MOCKS            "true" until G3/G4, then "false".          (default true)
 #   VOICE_FAKE           "false" after G5 (real Twilio calls).       (default true)
 #   PUSH_FAKE            "false" after G5 (real Web Push).           (default true)
+#   AUTHZ_ENGINE         "local" for the Free account plan; "avp" for managed Verified Permissions. (default avp)
 #   WEB_ORIGIN           Amplify URL after G9.                      (default http://localhost:3000)
 #   BUDGET_EMAIL         optional, AWS Budgets alert address.
 name: deploy
@@ -65,11 +66,12 @@ jobs:
           USE_MOCKS: ${{ vars.USE_MOCKS || 'true' }}
           VOICE_FAKE: ${{ vars.VOICE_FAKE || 'true' }}
           PUSH_FAKE: ${{ vars.PUSH_FAKE || 'true' }}
+          AUTHZ_ENGINE: ${{ vars.AUTHZ_ENGINE || 'avp' }}
           WEB_ORIGIN: ${{ vars.WEB_ORIGIN || 'http://localhost:3000' }}
           BUDGET_EMAIL: ${{ vars.BUDGET_EMAIL }}
         run: |
           ARGS=(-c region=ap-south-1 -c "useMocks=$USE_MOCKS" -c "voiceFake=$VOICE_FAKE"
-                -c "pushFake=$PUSH_FAKE" -c "webOrigin=$WEB_ORIGIN")
+                -c "pushFake=$PUSH_FAKE" -c "webOrigin=$WEB_ORIGIN" -c "authzEngine=$AUTHZ_ENGINE")
           [[ -n "$BUDGET_EMAIL" ]] && ARGS+=(-c "budgetEmail=$BUDGET_EMAIL")
           npx -y aws-cdk@2 deploy Raasta --require-approval never --outputs-file outputs.json "${ARGS[@]}"
 
@@ -86,7 +88,7 @@ jobs:
           import json
           o = json.load(open("infra/outputs.json"))["Raasta"]
           keys = ["ApiUrl", "UserPoolId", "UserPoolClientId", "TableName", "AudioBucket", "StateMachineArn",
-                  "PolicyStoreId", "GuardrailId", "TrackerName", "EventBus"]
+                  "AuthzEngine", "PolicyStoreId", "GuardrailId", "TrackerName", "EventBus"]
           print("### Raasta deployed values (paste into docs/STATUS.md)\n```")
           for k in keys:
               print(f"{k}={o.get(k, '')}")

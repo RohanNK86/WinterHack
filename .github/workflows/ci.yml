@@ -23,6 +23,7 @@ jobs:
         with: { node-version: "20" }
       - run: mkdir -p backend/build/lambda && touch backend/build/lambda/.keep
       - run: pip install -r infra/requirements.txt && cd infra && CDK_OUTDIR=cdk.out python app.py
+      - run: python -m unittest discover -s infra/tests -v
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }

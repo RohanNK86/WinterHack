@@ -16,13 +16,13 @@ Base URL: `https://<api-id>.execute-api.ap-south-1.amazonaws.com` (Subhash posts
 | `POST /incident/with-responder` | Cognito JWT | Responder at Papa's side | Rohan | `incident_with_responder.request.json` → `{ok, status:"WITH_RESPONDER"}` or 403. Cedar `MarkWithResponder` (≤ 50 m). Stops the ladder. |
 | `POST /incident/admin-close` | Cognito JWT, group `familyadmin` | Family admin | Rohan | `incident_admin_close.request.json` → `{ok}` or 403. Cedar `CloseIncidentWithReason`; reason stored in audit. |
 | `POST /saathi/ask` | device key or Cognito | Saathi PWA, Twilio callback flow | Chaithanya | `saathi_ask.request.json` → `saathi_ask.response.json`. Send exactly one of `text`, `audio_wav_base64` (what the PWA uses) or `audio_s3_key` (under `questions/<elder_id>/`). Audio is **16-bit mono PCM WAV, 8–48 kHz, ≤ 15 s** (Transcribe cannot read browser WebM). 422 `no_speech` / `invalid_audio`; 503 `llm_unavailable` / `stt_unavailable`. If only the voice fails: 200 with `audio_url: null` and optional `audio_error: "tts_unavailable"`; show `answer_text`. |
-| `POST /saathi/callback` | device key | Saathi PWA "call me" button | Chaithanya | `{elder_id}` → `{ok, call_sid}`. Twilio rings Papa's phone → answered on the watch. |
-| `POST /twilio/voice/{flow}` | Twilio signature check | Twilio webhooks | Chaithanya | Returns TwiML. Flows: `ask-papa`, `saathi`, `responder`. |
+| `POST /saathi/callback` | device key | Saathi PWA "call me" button | Chaithanya | `{elder_id}` → `{ok, call_sid}`, or 503 `call_failed`. Twilio rings Papa's phone → answered on the watch. |
+| `POST /twilio/voice/{flow}` | Twilio signature check | Twilio webhooks | Chaithanya | Returns TwiML. Flows: `ask-papa`, `saathi`, `responder`, and `status` (Twilio call status events). |
 | `POST /push/subscribe` | device key | Saathi PWA (Papa) | Chaithanya | `{subscription: <PushSubscription JSON>, who?: "papa"}` → `{ok}`. Stored as `PUSH#papa#<hash>`. |
 | `POST /push/subscribe/family` | Cognito JWT | Family, neighbour, guard web | Chaithanya | `{subscription}` → `{ok}`. Stored as `PUSH#<user>#<hash>`; the user comes from the login, never the body. Separate path because API Gateway does not check logins on `/push/subscribe`. |
 | `GET /memory` · `POST /memory` · `DELETE /memory/{fact_id}` | Cognito JWT (family) | Family web | Chaithanya | → `memory_list.json`; POST `{topic, fact_text}` → `{ok, fact_id}`. Cedar `ReadMemoryBook` / `EditMemoryBook` (family only). |
 | `POST /voice/greeting` | Cognito JWT (family) | Family web | Chaithanya | → `{upload_url}` presigned S3 PUT for the daughter's recorded greeting. PUT a WAV with header `Content-Type: audio/wav`. |
-| `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json` |
+| `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json`. Family only (Cedar `ReadMemoryBook`). Seven days from `week`; default is this week's Monday. `peak_window_local` is `null` when there were no questions. |
 | `GET /audit?limit=50` | Cognito JWT (familyadmin) | Family web | Rohan | → `{items:[{at, principal, action, decision, policy, reason}]}` |
 | `GET /health` | none | Subhash / CI | Rohan | → `{ok, version, authz_engine, region}` |
 
@@ -44,7 +44,7 @@ Handler: `raasta.handlers.geofence_event` (Rohan).
 | detail-type | detail | Producer | Consumer |
 |---|---|---|---|
 | `Raasta.RiskAction` | `{elder_id, action: NUDGE\|ASK_PAPA\|ESCALATE, budget, walk_id}` | risk engine in `/gps/ping` (Rohan) | NUDGE → push notification (Chaithanya); ASK_PAPA → starts the escalation state machine (Rohan) |
-| `Raasta.IncidentClosed` | `{incident_id, closed_by, proof_source}` | geofence handler | web push "Papa is home" |
+| `Raasta.IncidentClosed` | `{incident_id, closed_by, proof_source}` | geofence handler | Closure event; the handler also sends web push "Papa is home" directly to the incident's already-notified responders after saving closure. Cedar `NotifyFamily` requires GPS-confirmed home and `CLOSED`; denied or failed delivery is recorded without reopening the incident. |
 
 ### Step Functions `raasta-escalation` (Rohan)
 Input `{incident_id, elder_id}`. Every stage is a `lambda:invoke.waitForTaskToken` on `escalation_notify` with `{stage, incident_id, token}`; the Lambda stores the token on the incident (`current_task_token`) and pages. Whoever resumes the run sends `SendTaskSuccess(token, {"outcome": ...})`:
@@ -63,7 +63,7 @@ Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (re
 
 | Entity | PK | SK | Attributes |
 |---|---|---|---|
-| Elder profile + live state | `ELDER#<id>` | `PROFILE` | `display_name, home_geofence_id, corridor_geofence_id, usual_walk_min, risk_budget, walk_started_at, inside_home, inside_corridor, home_enter_pending_at, last_ping_at, battery_pct, last_lat, last_lon, weather{temp_c, visibility_m, sunset_utc}, nudge_sent, ask_sent, active_incident_id` |
+| Elder profile + live state | `ELDER#<id>` | `PROFILE` | `display_name, phone_e164? (Papa's phone; required for real calls), usual_walk_start_local? ("17:00"), prewalk_nudge_date?, home_geofence_id, corridor_geofence_id, usual_walk_min, risk_budget, walk_started_at, inside_home, inside_corridor, home_enter_pending_at, last_ping_at, battery_pct, last_lat, last_lon, weather{temp_c, visibility_m, sunset_utc}, nudge_sent, ask_sent, active_incident_id` |
 | Responder | `ELDER#<id>` | `RESP#<order>#<user>` | `name, phone_e164, role (daughter\|son\|neighbour\|guard), cognito_sub` |
 | Memory fact | `ELDER#<id>` | `MEM#<fact_id>` | `topic, fact_text, updated_by, updated_at` |
 | Incident | `ELDER#<id>` | `INC#<incident_id>` | `status, stage, current_task_token, execution_arn, notified[], opened_at, closed_at, closed_by, proof_source, reason, timeline[]`; GSI1PK=`INC_STATUS#<status>` |
@@ -82,7 +82,7 @@ Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (re
 | `raasta.voice` | `call_papa(elder_id, incident_id, flow)`, `call_responder(elder_id, incident_id, responder, stage)` | Chaithanya | Rohan's `escalation_notify` |
 | `raasta.push` | `wrist_nudge(elder_id, text_hi)`, `family_alert(elder_id, user_ids, title, body, url)` | Chaithanya | Rohan's `/gps/ping` and `escalation_notify` |
 
-`VOICE_FAKE=true` / `PUSH_FAKE=true` make voice and push log instead of calling out, so escalation can be finished before Twilio works.
+`VOICE_FAKE=true` / `PUSH_FAKE=true` make voice and push log instead of calling out, so escalation can be finished before Twilio works. `papa-demo` never rings real phones, because `/sim/ping` needs no login, unless the `raasta/runtime` secret has `"demo_calls": true` (team tests only). Incident timeline events from calls: `PAPA_ANSWERED`, `PAPA_REPLIED`, `CALL_NOT_ANSWERED`.
 
 ## 5. Environment variables (set by CDK; local values in `backend/.env.example`)
 `TABLE_NAME, TRACKER_NAME, GEOFENCE_COLLECTION, PLACE_INDEX, ROUTE_CALCULATOR, EVENT_BUS, STATE_MACHINE_ARN, AUDIO_BUCKET, SNS_TOPIC_ARN, SECRETS_ID, AVP_POLICY_STORE_ID, AUTHZ_ENGINE (local|avp), BEDROCK_MODEL_ID, BEDROCK_GUARDRAIL_ID, BEDROCK_GUARDRAIL_VERSION, POLLY_VOICE (Kajal), TRANSCRIBE_LANG (hi-IN), DEMO_MODE, PUBLIC_BASE_URL, VOICE_FAKE, PUSH_FAKE`
