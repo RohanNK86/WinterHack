@@ -135,7 +135,7 @@ class RaastaStack(Stack):
             blocked_outputs_messaging="Pakka nahi pata, Priya se poochte hain.",
             contextual_grounding_policy_config=bedrock.CfnGuardrail.ContextualGroundingPolicyConfigProperty(
                 filters_config=[
-                    bedrock.CfnGuardrail.ContextualGroundingFilterConfigProperty(type="GROUNDING", threshold=0.75),
+                    bedrock.CfnGuardrail.ContextualGroundingFilterConfigProperty(type="GROUNDING", threshold=0.65),
                     bedrock.CfnGuardrail.ContextualGroundingFilterConfigProperty(type="RELEVANCE", threshold=0.5),
                 ]
             ),
