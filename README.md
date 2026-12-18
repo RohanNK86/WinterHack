@@ -110,7 +110,7 @@ TODO(G10): paste the table from [`docs/measured-latency.md`](docs/measured-laten
 - If Papa leaves his phone at home, Raasta thinks he is home.
 - Wrist calls need a Bluetooth-calling watch; other watches get text-only nudges.
 - Bedrock prompts may be processed outside India (global inference profile).
-- Location history older than 7 days is deleted (DynamoDB TTL). Papa agrees to tracking in a recorded consent step at setup.
+- Raw GPS pings expire after 7 days. Evening Walk Metrics keep per-walk summaries, including stop locations rounded to three decimals, for 365 days. Papa agrees to tracking in a recorded consent step at setup.
 - The public simulator shares one demo elder, so two judges walking Papa at once see each other's walk.
 
 ## Run it locally

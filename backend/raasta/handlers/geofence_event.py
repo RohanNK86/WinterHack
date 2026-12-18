@@ -11,7 +11,7 @@ This is the ONLY module allowed to use raasta.authz.HOME_ENTER_CONFIRMED (tests/
 
 import logging
 
-from raasta import authz, push, store
+from raasta import authz, push, store, walks
 
 log = logging.getLogger("raasta.geofence")
 
@@ -117,6 +117,10 @@ def confirm_home(elder, sample_time, still_inside):
     )
     if incident:
         notify_home(elder, incident)
+    try:
+        walks.record_walk(elder, profile.get("walk_started_at"), pending)
+    except Exception as exc:  # the incident and return have already been saved
+        log.error("Walk summary failed for %s (%s)", elder, type(exc).__name__)
     return True
 
 

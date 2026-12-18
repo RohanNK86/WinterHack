@@ -97,8 +97,12 @@ def policy_names(decision):
 
 
 def query_rows(elder_id: str, prefix: str, *, limit: int | None = None, reverse=False) -> list[dict]:
+    return _query(elder_id, Key("SK").begins_with(prefix), limit=limit, reverse=reverse)
+
+
+def _query(elder_id, sort_key, *, limit=None, reverse=False):
     args = {
-        "KeyConditionExpression": Key("PK").eq(elder_pk(elder_id)) & Key("SK").begins_with(prefix),
+        "KeyConditionExpression": Key("PK").eq(elder_pk(elder_id)) & sort_key,
         "ScanIndexForward": not reverse,
         "ConsistentRead": True,
     }
@@ -221,6 +225,42 @@ def put_ping(elder_id, at, lat, lon, acc=None, batt=None):
             }
         )
     )
+
+
+def get_walk_pings(elder_id: str, started_at: str, ended_at: str) -> list[dict]:
+    """Read the walk's unexpired fixes, including the fix at the home boundary."""
+    rows = _query(elder_id, Key("SK").between(f"PING#{started_at}", f"PING#{ended_at}"))
+    now = int(time.time())
+    return [
+        {"at": row["SK"].removeprefix("PING#"), "lat": row["lat"], "lon": row["lon"], "acc": row.get("acc")}
+        for row in rows if row.get("ttl", now + 1) > now
+    ]
+
+
+def put_walk(elder_id: str, walk_started_at: str, summary: dict) -> bool:
+    """Write one row per start time. Demo seeds may never replace recorded walks."""
+    started = datetime.fromisoformat(walk_started_at).astimezone(UTC)
+    item = dynamo({
+        **summary,
+        "PK": elder_pk(elder_id),
+        "SK": f"WALK#{started.isoformat(timespec='seconds')}",
+        "ttl": int(started.timestamp()) + 365 * 86400,
+    })
+    try:
+        if item.get("seeded"):
+            table().put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
+        else:
+            table().put_item(Item=item)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
+    return True
+
+
+def get_walks(elder_id: str) -> list[dict]:
+    now = int(time.time())
+    return [row for row in query_rows(elder_id, "WALK#") if row.get("ttl", now + 1) > now]
 
 
 def claim_token(elder_id, incident_id, token, claim):
