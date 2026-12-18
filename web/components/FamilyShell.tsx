@@ -132,7 +132,9 @@ export default function FamilyShell({
             {config.useMocks ? "Demo data" : "API mode"}
           </span>
         </header>
-        <main className="workspace-main">{children}</main>
+        <main id="main-content" className="workspace-main">
+          {children}
+        </main>
         <footer className="workspace-footer">
           <span>
             <Icon name="heart" size={13} /> A little closer to home.

@@ -1,7 +1,8 @@
 ﻿import Link from "next/link";
 import Simulator from "@/components/Simulator";
 import Icon, { Brand, type IconName } from "@/components/Icon";
-import WalkScene from "@/components/WalkScene";
+import WalkStory from "@/components/WalkStory";
+import WatchDemo from "@/components/WatchDemo";
 import { Banner112 } from "@/components/ui";
 
 const FEATURES: {
@@ -43,6 +44,12 @@ export default function Landing() {
           </a>
           <Link href="/saathi/" className="landing-nav-link">
             Meet Saathi
+          </Link>
+          <a href="#on-his-wrist" className="landing-nav-link">
+            The watch
+          </a>
+          <Link href="/saathi/" className="landing-mobile-saathi">
+            Saathi <Icon name="mic" size={15} />
           </Link>
           <Link href="/login/" className="btn btn-pine">
             Family space <Icon name="arrow" size={16} />
@@ -93,7 +100,7 @@ export default function Landing() {
                 <strong>A lot of love.</strong>
               </span>
             </div>
-            <WalkScene />
+            <WalkStory />
             <span className="hero-visual-footnote">
               The familiar walk. The people he trusts.
             </span>
@@ -141,14 +148,21 @@ export default function Landing() {
                 </div>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
-                <span className="feature-note">
-                  {f.note}
-                  <Icon name="check" size={14} />
-                </span>
+                {f.icon === "heart" ? (
+                  <a href="#on-his-wrist" className="feature-note">
+                    See how the watch works <Icon name="arrow" size={14} />
+                  </a>
+                ) : (
+                  <span className="feature-note">
+                    {f.note}
+                    <Icon name="check" size={14} />
+                  </span>
+                )}
               </article>
             ))}
           </div>
         </section>
+        <WatchDemo />
         <section id="try-raasta" className="demo-section">
           <div className="page-width">
             <div className="section-heading">
@@ -207,6 +221,19 @@ export default function Landing() {
             family admin can also close it with an audited reason once someone
             is with Papa. If his phone stays home, Raasta thinks he is home.
           </p>
+        </section>
+        <section className="page-width together-section">
+          <span className="together-icon">
+            <Icon name="heart" size={28} />
+          </span>
+          <div>
+            <span className="eyebrow">A little closer, even from afar</span>
+            <h2>Care feels better, together.</h2>
+            <p>A familiar voice, the people he trusts, and a way home.</p>
+          </div>
+          <Link href="/login/" className="btn btn-pine">
+            Enter your family space <Icon name="arrow" size={17} />
+          </Link>
         </section>
       </main>
       <footer className="landing-footer page-width">

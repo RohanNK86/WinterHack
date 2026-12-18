@@ -98,6 +98,38 @@ export function BudgetMeter({
   );
 }
 
+export function RiskDial({ budget }: { budget: number }) {
+  const value = Math.round(Math.max(0, Math.min(100, budget)));
+  const circumference = 2 * Math.PI * 44;
+  return (
+    <div
+      className={`risk-dial ${value <= 20 ? "risk-dial-alert" : value <= 40 ? "risk-dial-warn" : ""}`}
+      role="meter"
+      aria-label="Winter Risk Budget"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value}
+    >
+      <svg viewBox="0 0 108 108" aria-hidden="true">
+        <circle className="dial-track" cx="54" cy="54" r="44" />
+        <circle
+          className="dial-progress"
+          cx="54"
+          cy="54"
+          r="44"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - value / 100)}
+          transform="rotate(-90 54 54)"
+        />
+      </svg>
+      <div>
+        <strong>{value}</strong>
+        <span>of 100</span>
+      </div>
+    </div>
+  );
+}
+
 export function Ladder({ stage }: { stage: string | null | undefined }) {
   const current = stage ? STAGES.indexOf(stage) : -1;
   return (

@@ -12,6 +12,8 @@ export type IconName =
   | "book"
   | "mic"
   | "phone"
+  | "watch"
+  | "bluetooth"
   | "chart"
   | "clock"
   | "logout"
@@ -63,6 +65,13 @@ const paths: Record<IconName, React.ReactNode> = {
   phone: (
     <path d="m5 3 4 5-3 3c2 4 3 5 7 7l3-3 5 4c-1 4-4 4-7 3C7 19 3 15 1 8 0 5 1 3 5 3Z" />
   ),
+  watch: (
+    <>
+      <rect x="5" y="6" width="14" height="12" rx="4" />
+      <path d="m8 6 1-4h6l1 4M8 18l1 4h6l1-4M12 9v3l2 1" />
+    </>
+  ),
+  bluetooth: <path d="m7 7 10 10-5 5V2l5 5L7 17" />,
   chart: <path d="M3 3v18h19M8 16v-5m5 5V6m5 10v-8" />,
   clock: (
     <>

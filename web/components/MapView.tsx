@@ -205,9 +205,9 @@ export default function MapView(props: MapViewProps) {
       map.current = m;
       resizeObserver = new ResizeObserver(() => {
         if (!m || cancelled) return;
+        fitted.current = false;
         m.resize();
         if (m.isStyleLoaded()) {
-          fitted.current = false;
           update(m, latest.current, fitted);
         }
       });
@@ -229,9 +229,15 @@ export default function MapView(props: MapViewProps) {
           m?.setStyle(BLANK);
         }
       });
-      m.on("style.load", () => addLayers(m!, latest.current, fitted));
+      m.on("style.load", () => {
+        fitted.current = false;
+        addLayers(m!, latest.current, fitted);
+      });
       // An inline style can finish loading before the listener above is attached.
-      m.on("load", () => addLayers(m!, latest.current, fitted));
+      m.on("load", () => {
+        fitted.current = false;
+        addLayers(m!, latest.current, fitted);
+      });
       if (m.isStyleLoaded()) addLayers(m, latest.current, fitted);
     })();
     return () => {

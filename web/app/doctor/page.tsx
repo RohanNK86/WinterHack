@@ -7,6 +7,7 @@ import { api, errorText } from "@/lib/api";
 import { shiftWeek, thisMonday } from "@/lib/format";
 import { usePoll } from "@/lib/hooks";
 import type { SundowningReport } from "@/lib/types";
+import Icon from "@/components/Icon";
 
 export default function DoctorPage() {
   return (
@@ -81,22 +82,37 @@ function Report({ r }: { r: SundowningReport }) {
   const max = Math.max(1, ...r.by_minutes_from_sunset.map((b) => b.count));
   return (
     <>
-      <section className="card">
-        <p className="text-muted">Week of {r.week_start}</p>
-        <p className="mt-1 text-2xl">
-          Papa asked Saathi <strong>{r.total_questions}</strong> questions this
-          week
-          {r.peak_window_local ? (
-            <>
-              , most between <strong>{r.peak_window_local}</strong>
-            </>
-          ) : null}
-          .
-        </p>
-        {r.summary && <p className="mt-3 whitespace-pre-line">{r.summary}</p>}
+      <section className="report-overview">
+        <div className="report-overview-copy">
+          <span className="eyebrow">
+            <Icon name="book" size={14} />
+            His week, in little moments
+          </span>
+          <p className="text-muted">Week of {r.week_start}</p>
+          <p className="mt-1 text-2xl">
+            Papa asked Saathi <strong>{r.total_questions}</strong> questions
+            this week
+            {r.peak_window_local ? (
+              <>
+                , most between <strong>{r.peak_window_local}</strong>
+              </>
+            ) : null}
+            .
+          </p>
+          {r.summary && <p className="mt-3 whitespace-pre-line">{r.summary}</p>}
+        </div>
+        <div className="report-count">
+          <Icon name="mic" size={22} />
+          <strong>{r.total_questions}</strong>
+          <span>
+            questions shared
+            <br />
+            with Saathi
+          </span>
+        </div>
       </section>
 
-      <section className="card">
+      <section className="card report-chart">
         <h2 className="text-xl font-semibold">
           <Bi
             en="Questions around sunset"
@@ -115,9 +131,11 @@ function Report({ r }: { r: SundowningReport }) {
               {r.by_minutes_from_sunset.map((b) => (
                 <div
                   key={b.bucket}
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                  className="report-bar-group flex h-full flex-1 flex-col items-center justify-end gap-1"
                 >
-                  <span className="font-semibold">{b.count}</span>
+                  <span className="report-bar-value font-semibold">
+                    {b.count}
+                  </span>
                   <div
                     className={`w-full rounded-t-lg ${b.bucket.startsWith("0..") ? "bg-saffron" : "bg-night/70"}`}
                     style={{
