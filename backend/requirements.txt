@@ -8,3 +8,4 @@ twilio>=9.3
 strands-agents>=1.0
 pywebpush>=2.0
 amazon-transcribe>=0.6.4
+anthropic>=0.40

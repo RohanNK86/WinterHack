@@ -232,6 +232,52 @@ def test_real_bedrock_model_is_configured_with_the_guardrail(monkeypatch):
     assert (config["model_id"], config["guardrail_id"]) == ("global.amazon.nova-2-lite-v1:0", "gr-1")
 
 
+def test_provider_defaults_to_bedrock_and_rejects_unknown_values(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    assert saathi._provider() == "bedrock"
+    monkeypatch.setenv("LLM_PROVIDER", "Anthropic")
+    assert saathi._provider() == "anthropic"
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    with pytest.raises(RuntimeError, match="bedrock or anthropic"):
+        saathi._provider()
+
+
+def test_anthropic_model_reads_its_key_from_the_runtime_secret(monkeypatch):
+    from raasta import sim
+
+    monkeypatch.setenv("ANTHROPIC_MODEL_ID", "claude-test")
+    monkeypatch.setattr(sim, "runtime_secret", lambda: {"anthropic_api_key": "sk-ant-test"})
+    config = saathi._anthropic_model().get_config()
+    assert (config["model_id"], config["max_tokens"]) == ("claude-test", 400)
+    monkeypatch.setattr(sim, "runtime_secret", lambda: {})
+    with pytest.raises(RuntimeError, match="anthropic_api_key"):
+        saathi._anthropic_model()
+
+
+def test_guardrail_blocked_question_never_reaches_claude(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(saathi, "_input_blocked", lambda q: True)
+
+    def boom():
+        raise AssertionError("the model must not be built")
+
+    monkeypatch.setattr(saathi, "_anthropic_model", boom)
+    result = saathi.ask("papa", "dawai ki dose badha dun?")
+    assert result.get("error") is None and result["answer_text"] == saathi.UNKNOWN
+
+
+def test_claude_without_a_guardrail_fails_before_sending_the_question(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.delenv("BEDROCK_GUARDRAIL_ID", raising=False)
+
+    def boom():
+        raise AssertionError("the model must not be built")
+
+    monkeypatch.setattr(saathi, "_anthropic_model", boom)
+    result = saathi.ask("papa", "Priya kab aayegi?")
+    assert result["error"] == "llm_unavailable"
+
+
 @pytest.mark.parametrize("utc,expected", [
     ((2026, 12, 17, 11, 50), "Abhi shaam ke 5:20 baje hain. Aaj Guruvaar hai, 17 December 2026."),
     ((2026, 12, 17, 18, 35), "Abhi raat ke 12:05 baje hain. Aaj Shukravaar hai, 18 December 2026."),
