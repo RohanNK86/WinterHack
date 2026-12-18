@@ -8,6 +8,7 @@ import elderStatusHome from "../../contracts/mocks/elder_status.home.json";
 import memoryList from "../../contracts/mocks/memory_list.json";
 import saathiAskResponse from "../../contracts/mocks/saathi_ask.response.json";
 import sundowningReport from "../../contracts/mocks/sundowning_report.json";
+import walkReport from "../../contracts/mocks/walk_report.json";
 
 import type {
   AuditItem,
@@ -16,6 +17,7 @@ import type {
   MemoryFact,
   SaathiAskResponse,
   SundowningReport,
+  WalkReport,
 } from "./types";
 
 export type MockScenario = "home" | "alert";
@@ -75,6 +77,9 @@ export const mockApi = {
   sundowning(week?: string): SundowningReport {
     const r = clone(sundowningReport as SundowningReport);
     return week ? { ...r, week_start: week } : r;
+  },
+  walks(): WalkReport {
+    return clone(walkReport);
   },
   audit(): { items: AuditItem[] } {
     // Same item the backend's mock /audit returns, plus the ALLOW rows a real escalation writes.

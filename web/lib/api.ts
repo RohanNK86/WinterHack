@@ -17,6 +17,7 @@ import type {
   SimPingRequest,
   SimPingResponse,
   SundowningReport,
+  WalkReport,
 } from "./types";
 
 /** Every non-2xx answer. `body` is the contract error `{error, reason, policy?}`. */
@@ -135,6 +136,9 @@ export const api = {
 
   sundowning: (week?: string) =>
     config.useMocks ? mock(() => mockApi.sundowning(week)) : call<SundowningReport>("GET", "/reports/sundowning", { query: { week } }),
+
+  walks: () =>
+    config.useMocks ? mock(mockApi.walks) : call<WalkReport>("GET", "/reports/walks", { query: { weeks: 4 } }),
 
   pushSubscribeFamily: (subscription: PushSubscriptionJSON) =>
     config.useMocks

@@ -4,16 +4,18 @@ import { useState } from "react";
 import FamilyShell from "@/components/FamilyShell";
 import { Bi, Notice } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
+import { isFamily } from "@/lib/auth";
 import { shiftWeek, thisMonday } from "@/lib/format";
-import { usePoll } from "@/lib/hooks";
-import type { SundowningReport } from "@/lib/types";
+import { usePoll, useUser } from "@/lib/hooks";
+import type { SundowningReport, WalkPattern } from "@/lib/types";
 import Icon from "@/components/Icon";
 import PageIntro from "@/components/PageIntro";
 
 export default function DoctorPage() {
+  const user = useUser();
   return (
     <FamilyShell>
-      <DoctorContent />
+      {isFamily(user ?? null) ? <DoctorContent /> : <Notice tone="warn">These reports are available to Papa’s family.</Notice>}
     </FamilyShell>
   );
 }
@@ -81,6 +83,13 @@ function DoctorContent() {
         <div className="card text-muted">Loading…</div>
       )}
       {report.data && <Report r={report.data} />}
+      <EveningWalks />
+      <button
+        className="btn btn-quiet print:hidden"
+        onClick={() => window.print()}
+      >
+        Print for the doctor
+      </button>
     </>
   );
 }
@@ -202,12 +211,93 @@ function Report({ r }: { r: SundowningReport }) {
       </div>
 
       <Notice tone="warn">{r.disclaimer}</Notice>
-      <button
-        className="btn btn-quiet print:hidden"
-        onClick={() => window.print()}
-      >
-        Print for the doctor
-      </button>
     </>
+  );
+}
+
+const WEEK_LABEL = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const PATTERNS: WalkPattern[] = ["direct", "pacing", "lapping", "random"];
+
+function EveningWalks() {
+  const { data, error, loading, refresh } = usePoll(api.walks, null);
+  const weeks = data?.weeks ?? [];
+
+  return (
+    <section className="card space-y-4" aria-labelledby="walk-report-heading">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="walk-report-heading" className="flex items-center gap-2 text-xl font-semibold">
+          <Icon name="walk" size={21} /> Evening walks
+        </h2>
+        {data?.has_seeded_data && <span className="workspace-mode">Includes demo data</span>}
+      </header>
+      {loading && <p role="status" className="text-muted">Loading evening walks…</p>}
+      {Boolean(error) && (
+        <>
+          <Notice tone="error">Could not load evening walks. {errorText(error)}</Notice>
+          <button type="button" className="btn btn-quiet print:hidden" onClick={refresh}>Retry</button>
+        </>
+      )}
+      {!error && data && (
+        <>
+          {weeks.some((week) => week.walks > 0) ? (
+            <>
+              <div className="grid gap-6 md:grid-cols-2">
+                <WalkBars title="Median usual loop time" unit="min" bars={weeks.map((week) => ({
+                  date: week.week_start, value: week.median_loop_min,
+                }))} />
+                <WalkBars title="Stops per week" bars={weeks.map((week) => ({
+                  date: week.week_start, value: week.walks > 0 ? week.stops_total : null,
+                  detail: week.walks > 0 ? `${week.stops_after_sunset} after sunset` : undefined,
+                }))} />
+              </div>
+              <div className="border-t border-line pt-3">
+                <h3 className="font-semibold">GPS path patterns across these weeks</h3>
+                <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {PATTERNS.map((pattern) => (
+                    <div className="rounded-md bg-paper px-3 py-2" key={pattern}>
+                      <dt className="capitalize text-muted">{pattern}</dt>
+                      <dd className="font-semibold">{weeks.reduce((sum, week) => sum + week.patterns[pattern], 0)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              {data.flags.length > 0 && (
+                <ul className="list-disc space-y-1 pl-5">
+                  {data.flags.map((flag) => <li key={flag}>{flag}</li>)}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-muted">No recorded walks in this period.</p>
+          )}
+          <Notice tone="warn">{data.disclaimer}</Notice>
+        </>
+      )}
+    </section>
+  );
+}
+
+function WalkBars({ title, unit, bars }: {
+  title: string;
+  unit?: string;
+  bars: { date: string; value: number | null; detail?: string }[];
+}) {
+  const max = Math.max(1, ...bars.map(({ value }) => value ?? 0));
+  return (
+    <figure className="min-w-0">
+      <figcaption className="font-semibold">{title}</figcaption>
+      <ol className="mt-2 grid grid-cols-4 gap-1 text-center text-xs sm:gap-3">
+        {bars.map(({ date, value, detail }) => (
+          <li key={date} className="min-w-0">
+            <div className="flex h-28 flex-col items-center justify-end gap-1 border-b border-line bg-paper px-1">
+              <strong>{value === null ? "—" : `${value}${unit ? ` ${unit}` : ""}`}</strong>
+              <div aria-hidden="true" className="w-full max-w-12 rounded-t bg-night/70" style={{ height: `${((value ?? 0) / max) * 72}%` }} />
+            </div>
+            <time dateTime={date} className="mt-1 block font-medium">{WEEK_LABEL.format(new Date(`${date}T00:00:00+05:30`))}</time>
+            {detail && <span className="block text-muted">{detail}</span>}
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }

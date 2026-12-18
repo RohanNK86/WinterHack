@@ -110,6 +110,29 @@ export interface SundowningReport {
   summary?: string;
 }
 
+export type WalkPattern = "direct" | "pacing" | "lapping" | "random";
+
+export interface WalkWeek {
+  week_start: string;
+  walks: number;
+  usual_loops: number;
+  median_loop_min: number | null;
+  median_speed_m_per_min: number | null;
+  stops_total: number;
+  stops_after_sunset: number;
+  max_distance_from_home_m: number | null;
+  patterns: Record<WalkPattern, number>;
+}
+
+export interface WalkReport {
+  elder_id: string;
+  weeks: WalkWeek[];
+  recent_stops: { start_at: string; duration_s: number; minutes_from_sunset: number | null; lat: number; lon: number }[];
+  flags: string[];
+  has_seeded_data: boolean;
+  disclaimer: string;
+}
+
 export interface AuditItem {
   at: string;
   principal: string;
