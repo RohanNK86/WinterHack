@@ -270,7 +270,10 @@ def _question_text(body: SaathiQuestion) -> str:
             wav = base64.b64decode(body.audio_wav_base64, validate=True)
         text = speech.transcribe(wav)
     except (speech.InvalidAudio, binascii.Error) as exc:
-        raise HTTPException(422, detail={"error": "invalid_audio", "reason": str(exc)}) from exc
+        log.warning("Recording rejected: %s", exc)   # Papa sees the reason, so it stays simple and in Hindi
+        raise HTTPException(
+            422, detail={"error": "invalid_audio", "reason": "Recording theek nahi aayi. Phir se boliye."}
+        ) from exc
     except Exception as exc:
         log.exception("Transcribe failed")
         raise HTTPException(
@@ -291,7 +294,10 @@ def saathi_callback(body: SaathiCallback, request: Request):
     try:
         return {"ok": True, "call_sid": voice.call_papa("papa", None, "saathi")}
     except voice.CallFailed as exc:
-        raise HTTPException(503, detail={"error": "call_failed", "reason": str(exc)}) from exc
+        log.error("Callback failed: %s", exc)
+        raise HTTPException(
+            503, detail={"error": "call_failed", "reason": "Call nahi lag paya. Thodi der baad phir dabaiye."}
+        ) from exc
 
 
 @app.post("/twilio/voice/{flow}")
