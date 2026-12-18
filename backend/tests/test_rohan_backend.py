@@ -457,6 +457,12 @@ def test_seed_is_idempotent_and_polygons_contain_home(live, monkeypatch):
     assert store.get_profile("papa")["phone_e164"] == "+918888888888"
     assert len(store.read_memory_book("papa")) == 3
     assert len(store.get_responders("papa")) == 3
+    # Re-seeding applies changed responder details (a different person plays Sharma-ji for the shoot).
+    config["responders"][1]["phone_e164"] = "+917777777777"
+    seed.seed(config)
+    responders = {r["user_id"]: r for r in store.get_responders("papa")}
+    assert responders["sharma-ji"]["phone_e164"] == "+917777777777"
+    assert len(responders) == 3
     shapes = seed.polygons(config["elders"]["papa"]["loop"])
     assert sim.in_polygon(80.96, 26.88, shapes["home"][0])
     assert seed.seed(config, dry_run=True)["geofences"] == 4

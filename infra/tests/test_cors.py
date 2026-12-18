@@ -114,6 +114,12 @@ class CorsTests(unittest.TestCase):
     def test_maps_key_allows_referer_updates_while_in_use(self):
         self.synthesize().has_resource_properties("AWS::Location::APIKey", {"ForceUpdate": True})
 
+    def test_grounding_threshold_allows_near_verbatim_hinglish_answers(self):
+        guardrails = self.synthesize().find_resources("AWS::Bedrock::Guardrail")
+        filters = next(iter(guardrails.values()))["Properties"]["ContextualGroundingPolicyConfig"]["FiltersConfig"]
+        grounding = next(f for f in filters if f["Type"] == "GROUNDING")
+        self.assertEqual(grounding["Threshold"], 0.65)
+
 
 if __name__ == "__main__":
     unittest.main()

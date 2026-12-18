@@ -84,6 +84,18 @@ def put_if_missing(item):
             raise
 
 
+def upsert(pk, sk, fields):
+    fields = {k: v for k, v in store.dynamo(fields).items() if k not in ("PK", "SK")}
+    names = {f"#f{i}": k for i, k in enumerate(fields)}
+    values = {f":v{i}": v for i, v in enumerate(fields.values())}
+    store.table().update_item(
+        Key={"PK": pk, "SK": sk},
+        UpdateExpression="SET " + ", ".join(f"#f{i} = :v{i}" for i in range(len(fields))),
+        ExpressionAttributeNames=names,
+        ExpressionAttributeValues=values,
+    )
+
+
 def seed(config, dry_run=False):
     validate(config)
     if dry_run:
@@ -124,13 +136,10 @@ def seed(config, dry_run=False):
         # the profile already existed, so "ask Papa" calls have a number to dial.
         store.update_profile(elder_id, phone_e164=elder["phone_e164"])
         for order, responder in enumerate(config["responders"], 1):
-            put_if_missing(
-                dict(
-                    PK=store.elder_pk(elder_id),
-                    SK=f"RESP#{order:02}#{responder['user_id']}",
-                    **responder,
-                )
-            )
+            # Phone, name, role and Cognito sub are deployment config: apply them on every run, so the
+            # people playing each role can change (e.g. a different Sharma-ji for the shoot). Other
+            # attributes on the row are left alone.
+            upsert(store.elder_pk(elder_id), f"RESP#{order:02}#{responder['user_id']}", responder)
         for fact in facts:
             put_if_missing(
                 dict(PK=store.elder_pk(elder_id), SK=f"MEM#{fact['fact_id']}", **fact)
