@@ -128,13 +128,20 @@ def _ingest(elder_id, ping):
     previous = timestamp(profile["last_ping_at"]) if profile.get("last_ping_at") else ping.tst
     if ping.tst <= previous and profile.get("last_ping_at"):
         return result(elder_id, profile, 0)
+    # Walk Papa advances 30 simulated seconds per replay point. Location rejects
+    # future SampleTime values, so its demo tracker uses receipt time while the
+    # risk engine and home debounce below retain the simulated walk clock.
+    # Real phone samples must retain the device's original measurement time.
+    sample_time = datetime.fromtimestamp(ping.tst, UTC)
+    if elder_id == "papa-demo":
+        sample_time = min(sample_time, datetime.now(UTC))
     response = boto3.client("location").batch_update_device_position(
         TrackerName=os.environ["TRACKER_NAME"],
         Updates=[
             {
                 "DeviceId": elder_id,
                 "Position": [ping.lon, ping.lat],
-                "SampleTime": datetime.fromtimestamp(ping.tst, UTC),
+                "SampleTime": sample_time,
                 "Accuracy": {"Horizontal": ping.acc},
             }
         ],

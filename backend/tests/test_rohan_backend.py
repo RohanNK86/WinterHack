@@ -3,6 +3,7 @@
 import base64
 import importlib.util
 import json
+from datetime import UTC, datetime
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock
@@ -167,6 +168,36 @@ def test_location_errors_are_not_success(live):
     geo.batch_update_device_position.return_value = {"Errors": [{"Error": {"Code": "x"}}]}
     assert client.post("/sim/ping", json=ping(T)).status_code == 502
     assert not store.query_rows("papa-demo", "PING#")
+
+
+def test_accelerated_demo_uses_current_tracker_time_but_keeps_walk_time(live):
+    client, geo, *_ = live
+    before = datetime.now(UTC)
+    future = before.timestamp() + 3600
+
+    # Simulate the provider rejecting the exact condition that stopped Walk Papa.
+    def update(**kwargs):
+        assert kwargs["Updates"][0]["SampleTime"] <= datetime.now(UTC)
+        return {"Errors": []}
+
+    geo.batch_update_device_position.side_effect = update
+    for offset in (0, 30, 60, 90):
+        response = client.post("/sim/ping", json=ping(future + offset))
+        assert response.status_code == 200
+    sample_time = geo.batch_update_device_position.call_args.kwargs["Updates"][0]["SampleTime"]
+    assert before <= sample_time <= datetime.now(UTC)
+    profile = store.get_profile("papa-demo")
+    assert sim.timestamp(profile["last_ping_at"]) == pytest.approx(future + 90, abs=1)
+    assert sim.timestamp(profile["walk_started_at"]) == pytest.approx(future, abs=1)
+    assert not store.get_profile("papa").get("last_ping_at")
+
+
+def test_real_phone_tracker_keeps_device_sample_time(live):
+    _, geo, *_ = live
+    sim.ingest("papa", sim.Ping(**ping(T)))
+    update = geo.batch_update_device_position.call_args.kwargs["Updates"][0]
+    assert update["DeviceId"] == "papa"
+    assert update["SampleTime"] == datetime.fromtimestamp(T, UTC)
 
 
 def fence(event, at):
