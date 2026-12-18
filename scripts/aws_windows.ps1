@@ -10,7 +10,6 @@ param(
     [ValidateSet('true', 'false')][string]$PushFake = 'true',
     [ValidateSet('bedrock', 'anthropic')][string]$LlmProvider = 'bedrock',
     [string]$AnthropicModelId = 'claude-haiku-5-5',
-    [string]$AnthropicModelId = 'claude-haiku-5-5',
     [string]$WebOrigin = 'http://localhost:3000',
     [string]$BudgetEmail = '',
     [switch]$FreePlan,
@@ -121,8 +120,7 @@ function Invoke-Cdk {
         '--app', $appCommand, '--profile', $AwsProfile,
         '--no-lookups',
         '-c', "region=$Region", '-c', "useMocks=$UseMocks",
-        '-c', "voiceFake=$VoiceFake", '-c', "pushFake=$PushFake", '-c', "webOrigin=$WebOrigin", '-c', "llmProvider=$LlmProvider", '-c', "anthropicModelId=$AnthropicModelId",
-        '-c', "anthropicModelId=$AnthropicModelId"
+        '-c', "voiceFake=$VoiceFake", '-c', "pushFake=$PushFake", '-c', "webOrigin=$WebOrigin", '-c', "llmProvider=$LlmProvider", '-c', "anthropicModelId=$AnthropicModelId"
     )
     $engine = 'avp'
     if ($FreePlan) { $engine = 'local' }

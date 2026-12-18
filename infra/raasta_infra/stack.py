@@ -175,7 +175,6 @@ class RaastaStack(Stack):
             "BEDROCK_GUARDRAIL_VERSION": "DRAFT",
             "LLM_PROVIDER": self.node.try_get_context("llmProvider") or "bedrock",
             "ANTHROPIC_MODEL_ID": self.node.try_get_context("anthropicModelId") or "claude-haiku-5-5",
-            "ANTHROPIC_MODEL_ID": self.node.try_get_context("anthropicModelId") or "claude-haiku-5-5",
             "POLLY_VOICE": "Kajal",
             "TRANSCRIBE_LANG": "hi-IN",
             "DEMO_MODE": "true" if demo else "false",
