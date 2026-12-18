@@ -232,6 +232,11 @@ def test_real_bedrock_model_is_configured_with_the_guardrail(monkeypatch):
     assert (config["model_id"], config["guardrail_id"]) == ("global.amazon.nova-2-lite-v1:0", "gr-1")
 
 
+def test_prompt_asks_for_near_verbatim_answers():
+    """The Guardrail's grounding check scored 0.17 when Claude dropped "(Saturday)" and added "ko"."""
+    assert "bracket ke andar ke shabd bhi" in saathi.SYSTEM_PROMPT
+
+
 def test_provider_defaults_to_bedrock_and_rejects_unknown_values(monkeypatch):
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
     assert saathi._provider() == "bedrock"
