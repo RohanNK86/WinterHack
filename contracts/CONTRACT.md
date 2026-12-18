@@ -23,12 +23,15 @@ Base URL: `https://<api-id>.execute-api.ap-south-1.amazonaws.com` (Subhash posts
 | `GET /memory` · `POST /memory` · `DELETE /memory/{fact_id}` | Cognito JWT (family) | Family web | Chaithanya | → `memory_list.json`; POST `{topic, fact_text}` → `{ok, fact_id}`. Cedar `ReadMemoryBook` / `EditMemoryBook` (family only). |
 | `POST /voice/greeting` | Cognito JWT (family) | Family web | Chaithanya | → `{upload_url}` presigned S3 PUT for the daughter's recorded greeting. PUT a WAV with header `Content-Type: audio/wav`. |
 | `GET /reports/sundowning?week=YYYY-MM-DD` | Cognito JWT | Doctor view | Chaithanya | → `sundowning_report.json`. Family only (Cedar `ReadMemoryBook`). Seven days from `week`; default is this week's Monday. `peak_window_local` is `null` when there were no questions. |
+| `GET /reports/walks?weeks=4&elder=papa` | Cognito JWT (family) | Doctor view | Subhash | → `walk_report.json`. Cedar `ReadMemoryBook` with audit. `weeks` (1–52) counts calendar weeks in IST, through the current week. `USE_MOCKS=true` serves the fixed four-week sample. |
 | `GET /audit?limit=50` | Cognito JWT (familyadmin) | Family web | Rohan | → `{items:[{at, principal, action, decision, policy, reason}]}` |
 | `GET /health` | none | Subhash / CI | Rohan | → `{ok, version, authz_engine, region}` |
 
 **Web Push payload** (service worker `push` event, `event.data.json()`): `{"kind": "wrist_nudge" | "family_alert", "title", "body", "url"}`. `url` is a path on our web origin to open on tap. Subscribe with `applicationServerKey` = `vapid_public` from the `raasta/runtime` secret (public, safe in `NEXT_PUBLIC_VAPID_PUBLIC_KEY`).
 
 Errors: `{"error": "CODE", "reason": "human sentence"}`. 403 bodies name the Cedar policy that decided.
+
+The walk report returns `elder_id`, weekly aggregates in chronological order, up to five newest `recent_stops` from the latest report week, `flags`, `has_seeded_data`, and `disclaimer`. Weeks with no walks still appear. Their medians and maximum distance are `null`. Stop coordinates are rounded to three decimals, and `minutes_from_sunset` is `null` when sunset is unavailable for that day. The report never returns raw fixes or live location. Path pattern names describe deterministic GPS trace heuristics. [Martino-Saltzman et al.](https://pubmed.ncbi.nlm.nih.gov/1778493/)
 
 ## 2. Events
 
@@ -71,14 +74,16 @@ Stages: `ASK_PAPA` → `DAUGHTER` → `NEIGHBOUR` → `GUARD` → `EVERYONE` (re
 | Audit | `ELDER#<id>` | `AUDIT#<iso_ts>#<rand>` | `principal, action, resource, decision, policy_ids, engine, context_digest`; TTL 365 d |
 | Push subscription | `ELDER#<id>` | `PUSH#<who>#<hash>` | `subscription, created_at` |
 | Ping (raw) | `ELDER#<id>` | `PING#<iso_ts>` | `lat, lon, acc, batt`; TTL 7 d |
+| Evening walk | `ELDER#<id>` | `WALK#<started_at ISO>` | `duration_min, distance_m, speed_m_per_min, corridor_fraction, is_usual_loop, stops[{start_at, duration_s, minutes_from_sunset, lat, lon}], max_distance_from_home_m, path_pattern, seeded?`; TTL 365 d. Stored after a confirmed return, using fixes from the home exit through the first home entry. |
 
 ## 4. Python interfaces between owners (already stubbed, fake mode by default)
 
 | Module | Functions | Owner | Called by |
 |---|---|---|---|
-| `raasta.store` | `get_profile, update_profile, write_audit` (add more here) | Rohan | everyone |
+| `raasta.store` | `get_profile, update_profile, write_audit, get_walk_pings(elder_id, started_at, ended_at), put_walk(elder_id, walk_started_at, summary), get_walks(elder_id)` | Rohan | everyone |
 | `raasta.authz` | `authorize(principal, action, resource_type, resource_id, Context)` | done (Chaithanya maintains) | everyone |
 | `raasta.risk` | `drain_per_min, step, action_for` | done (Chaithanya maintains) | Rohan's `/gps/ping` |
+| `raasta.walks` | `summarize_walk(pings, home, is_in_corridor, sunset), build_report(elder_id, rows, latest_week_start, weeks=4), record_walk(elder_id, started_at, ended_at)` | Subhash | geofence handler, API, weekly email |
 | `raasta.voice` | `call_papa(elder_id, incident_id, flow)`, `call_responder(elder_id, incident_id, responder, stage)` | Chaithanya | Rohan's `escalation_notify` |
 | `raasta.push` | `wrist_nudge(elder_id, text_hi)`, `family_alert(elder_id, user_ids, title, body, url)` | Chaithanya | Rohan's `/gps/ping` and `escalation_notify` |
 

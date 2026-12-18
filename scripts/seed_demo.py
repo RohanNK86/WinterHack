@@ -1,6 +1,7 @@
 """Seed both elders from measured loops; repeat runs preserve live profiles and family edits.
 
 Usage: python scripts/seed_demo.py --config <private.json> [--dry-run]
+       python scripts/seed_demo.py --walks [--dry-run]
 Config: {"elders": {"papa": {"loop": [[lon,lat],...], "phone_e164": "<Papa's phone>", "usual_walk_min":35},
                     "papa-demo": {"loop": [[lon,lat],...], "phone_e164": "<Papa's phone>"}},
          "responders": [{"user_id":"priya", "name":"Priya", "role":"daughter",
@@ -14,8 +15,10 @@ import argparse
 import json
 import math
 import os
+import random
 import re
 import sys
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +26,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 import boto3
 from botocore.exceptions import ClientError
-from raasta import store
+from raasta import mocks, store
+from raasta.memory import IST
 from shapely.geometry import LineString, Point
 from shapely.geometry.polygon import orient
 
@@ -147,11 +151,89 @@ def seed(config, dry_run=False):
     return {"elders": 2, "geofences": 4, "responders": 6, "memory_facts": 6}
 
 
+def sample_walks(last_day):
+    """Produce one fictional walk per day in a fixed progression ending on last_day."""
+    rng = random.Random(2026)
+    for age in range(27, -1, -1):
+        day = last_day - timedelta(days=age)
+        started = datetime.combine(day, time(17, 5), IST)
+        sunset = datetime.combine(day, time(17, 17), IST)
+        if age < 7:
+            duration, stop_count = rng.choice((22, 23, 22)), rng.choice((3, 4))
+        elif age < 14:
+            duration, stop_count = rng.choice((19.5, 20, 20.5)), rng.choice((1, 2))
+        else:
+            duration, stop_count = rng.choice((17.5, 18, 18.5)), int(age % 5 == 0)
+        stops = []
+        for index in range(stop_count):
+            stop_at = started + timedelta(minutes=(12 if age < 14 else 8) + index * 2.5)
+            stops.append({
+                "start_at": stop_at.isoformat(timespec="seconds"),
+                "duration_s": rng.randrange(60, 101),
+                "minutes_from_sunset": (stop_at - sunset).total_seconds() / 60,
+                "lat": 13.032 if age < 7 else 13.033,
+                "lon": 77.567,
+            })
+        distance = rng.randrange(1110, 1160)
+        pattern = "lapping" if age == 2 else "pacing" if age == 9 else "direct"
+        yield started.isoformat(timespec="seconds"), {
+            "seeded": True,
+            "duration_min": duration,
+            "distance_m": distance,
+            "speed_m_per_min": round(distance / duration, 2),
+            "corridor_fraction": 1.0 if pattern == "direct" else 0.9,
+            "is_usual_loop": True,
+            "stops": stops,
+            "max_distance_from_home_m": rng.randrange(350, 390),
+            "path_pattern": pattern,
+        }
+
+
+def seed_walks(last_day, dry_run=False):
+    rows = list(sample_walks(last_day))
+    if dry_run:
+        return {"walks_planned": len(rows) * 2}
+    return {
+        elder: sum(store.put_walk(elder, started, data) for started, data in rows)
+        for elder in ("papa-demo", "papa")
+    }
+
+
+def _seed_walks_locally(last_day):
+    """Exercise the same writes in memory when USE_MOCKS is enabled."""
+    from moto import mock_aws
+
+    store.table.cache_clear()
+    try:
+        with mock_aws():
+            boto3.client("dynamodb", region_name="ap-south-1").create_table(
+                TableName=os.environ.get("TABLE_NAME", "RaastaTable"), BillingMode="PAY_PER_REQUEST",
+                KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"}, {"AttributeName": "SK", "KeyType": "RANGE"}],
+                AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("PK", "SK")],
+            )
+            result = seed_walks(last_day)
+            return {"mode": "local mock", "written": result}
+    finally:
+        store.table.cache_clear()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--config", type=Path)
+    mode.add_argument("--walks", action="store_true", help="seed only the 28-day synthetic walk history")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.walks:
+        now = datetime.now(IST)
+        last_day = now.date() - timedelta(days=now.time() < time(17, 30))
+        if mocks.use_mocks() and not args.dry_run:
+            os.environ.setdefault("AWS_DEFAULT_REGION", "ap-south-1")
+            result = _seed_walks_locally(last_day)
+        else:
+            result = seed_walks(last_day, args.dry_run)
+        print(json.dumps(result))
+        return
     config = json.loads(args.config.read_text(encoding="utf-8"))
     print(json.dumps(seed(config, args.dry_run)))
 

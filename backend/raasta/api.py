@@ -15,7 +15,7 @@ import os
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning, voice
+from raasta import memory, mocks, push, rescue, sim, speech, store, sundowning, voice, walks
 
 log = logging.getLogger("raasta.api")
 
@@ -378,6 +378,14 @@ def sundowning_report(request: Request, week: date | None = None, elder: str = "
         return mocks.load("sundowning_report")
     rescue.check(elder, rescue.identity(request), "ReadMemoryBook", "Elder", elder)
     return sundowning.report(elder, week or sundowning.monday(datetime.now(memory.IST).date()))
+
+
+@app.get("/reports/walks")
+def walk_report(request: Request, weeks: int = Query(4, ge=1, le=52), elder: str = "papa"):
+    if mocks.use_mocks():
+        return mocks.load("walk_report")
+    rescue.check(elder, rescue.identity(request), "ReadMemoryBook", "Elder", elder)
+    return walks.build_report(elder, store.get_walks(elder), sundowning.monday(datetime.now(memory.IST).date()), weeks)
 
 
 handler = Mangum(app, lifespan="off")
