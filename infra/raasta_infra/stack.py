@@ -99,6 +99,8 @@ class RaastaStack(Stack):
         routes = location.CfnRouteCalculator(self, "Routes", calculator_name="raasta-routes", data_source="Here")
         maps_key = location.CfnAPIKey(
             self, "MapsKey", key_name="raasta-web-maps", no_expiry=True,
+            # Needed when the allowed websites change on a key used in the last 7 days.
+            force_update=True,
             restrictions=location.CfnAPIKey.ApiKeyRestrictionsProperty(
                 allow_actions=["geo-maps:GetStaticMap", "geo-maps:GetTile"],
                 allow_resources=[f"arn:aws:geo-maps:{self.region}::provider/default"],
