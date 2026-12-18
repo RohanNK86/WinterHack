@@ -1,8 +1,8 @@
 """Seed both elders from measured loops; repeat runs preserve live profiles and family edits.
 
 Usage: python scripts/seed_demo.py --config <private.json> [--dry-run]
-Config: {"elders": {"papa": {"loop": [[lon,lat],...], "usual_walk_min":35},
-                    "papa-demo": {"loop": [[lon,lat],...]}},
+Config: {"elders": {"papa": {"loop": [[lon,lat],...], "phone_e164": "<Papa's phone>", "usual_walk_min":35},
+                    "papa-demo": {"loop": [[lon,lat],...], "phone_e164": "<Papa's phone>"}},
          "responders": [{"user_id":"priya", "name":"Priya", "role":"daughter",
                          "phone_e164":"<from Subhash>", "cognito_sub":"<from Cognito>"}, ...]}
 The first loop point is home. Keep this file outside the repository. No phone numbers are printed.
@@ -58,6 +58,8 @@ def validate(config):
         raise ValueError("Provide measured loops for both papa and papa-demo")
     for elder in config["elders"].values():
         polygons(elder["loop"])
+        if not re.fullmatch(r"\+[1-9]\d{7,14}", elder.get("phone_e164", "")):
+            raise ValueError("Every elder needs Papa's phone as phone_e164 (E.164)")
     responders = config.get("responders", [])
     if {r["user_id"] for r in responders} != {"priya", "sharma-ji", "guard-1"}:
         raise ValueError(
@@ -109,6 +111,7 @@ def seed(config, dry_run=False):
                 "corridor_geofence_id": f"{elder_id}-corridor",
                 "home_lat": home_lat,
                 "home_lon": home_lon,
+                "phone_e164": elder["phone_e164"],
                 "usual_walk_min": elder.get("usual_walk_min", 35),
                 "inside_home": True,
                 "inside_corridor": True,
@@ -117,6 +120,9 @@ def seed(config, dry_run=False):
                 "ask_sent": False,
             }
         )
+        # The phone number is deployment config, not a family edit: always apply it, even when
+        # the profile already existed, so "ask Papa" calls have a number to dial.
+        store.update_profile(elder_id, phone_e164=elder["phone_e164"])
         for order, responder in enumerate(config["responders"], 1):
             put_if_missing(
                 dict(

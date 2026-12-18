@@ -408,7 +408,10 @@ def test_seed_is_idempotent_and_polygons_contain_home(live, monkeypatch):
     spec.loader.exec_module(seed)
     config = {
         "elders": {
-            e: {"loop": [[80.96, 26.88], [80.964, 26.88], [80.964, 26.884], [80.96, 26.884]]}
+            e: {
+                "loop": [[80.96, 26.88], [80.964, 26.88], [80.964, 26.884], [80.96, 26.884]],
+                "phone_e164": "+918888888888",
+            }
             for e in ("papa", "papa-demo")
         },
         "responders": [
@@ -420,6 +423,7 @@ def test_seed_is_idempotent_and_polygons_contain_home(live, monkeypatch):
     store.update_profile("papa", risk_budget=12)
     seed.seed(config)
     assert store.get_profile("papa")["risk_budget"] == 12
+    assert store.get_profile("papa")["phone_e164"] == "+918888888888"
     assert len(store.read_memory_book("papa")) == 3
     assert len(store.get_responders("papa")) == 3
     shapes = seed.polygons(config["elders"]["papa"]["loop"])

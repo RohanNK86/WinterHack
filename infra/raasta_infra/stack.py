@@ -319,6 +319,12 @@ class RaastaStack(Stack):
             )
             if path == "/sim/ping":
                 simulator_routes.extend(created_routes)
+        # Browsers send CORS preflights without an Authorization header. Without an explicit
+        # unauthenticated OPTIONS route the default JWT authorizer answers them with 401.
+        http.add_routes(
+            path="/{proxy+}", methods=[apigw.HttpMethod.OPTIONS], integration=integ,
+            authorizer=apigw.HttpNoneAuthorizer(),
+        )
         stage = http.default_stage.node.default_child
         # RouteSettings uses a literal key, so CloudFormation cannot infer this dependency.
         # API Gateway requires the route to exist before applying its stage throttle.

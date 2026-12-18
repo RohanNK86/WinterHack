@@ -104,6 +104,13 @@ class CorsTests(unittest.TestCase):
                         self.assertEqual(stage["Properties"]["ApiId"], route["Properties"]["ApiId"])
                         self.assertIn(route_id, stage.get("DependsOn", []))
 
+    def test_preflight_route_is_not_behind_the_jwt_authorizer(self):
+        routes = self.synthesize().find_resources(
+            "AWS::ApiGatewayV2::Route", {"Properties": {"RouteKey": "OPTIONS /{proxy+}"}}
+        )
+        self.assertEqual(len(routes), 1)
+        self.assertEqual(next(iter(routes.values()))["Properties"]["AuthorizationType"], "NONE")
+
 
 if __name__ == "__main__":
     unittest.main()
