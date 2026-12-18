@@ -111,6 +111,9 @@ class CorsTests(unittest.TestCase):
         self.assertEqual(len(routes), 1)
         self.assertEqual(next(iter(routes.values()))["Properties"]["AuthorizationType"], "NONE")
 
+    def test_maps_key_allows_referer_updates_while_in_use(self):
+        self.synthesize().has_resource_properties("AWS::Location::APIKey", {"ForceUpdate": True})
+
 
 if __name__ == "__main__":
     unittest.main()
