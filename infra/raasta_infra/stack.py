@@ -173,6 +173,8 @@ class RaastaStack(Stack):
             "BEDROCK_MODEL_ID": self.node.try_get_context("bedrockModelId") or "global.amazon.nova-2-lite-v1:0",
             "BEDROCK_GUARDRAIL_ID": guardrail.attr_guardrail_id,
             "BEDROCK_GUARDRAIL_VERSION": "DRAFT",
+            "LLM_PROVIDER": self.node.try_get_context("llmProvider") or "bedrock",
+            "ANTHROPIC_MODEL_ID": self.node.try_get_context("anthropicModelId") or "claude-haiku-5-5",
             "POLLY_VOICE": "Kajal",
             "TRANSCRIBE_LANG": "hi-IN",
             "DEMO_MODE": "true" if demo else "false",

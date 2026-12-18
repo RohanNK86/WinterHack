@@ -181,6 +181,57 @@ def _bedrock_model() -> BedrockModel:
     return BedrockModel(region_name=os.environ.get("AWS_REGION", "ap-south-1"), boto_client_config=_AWS, **config)
 
 
+class _Screened(Exception):
+    """The Guardrail blocked the question before any model saw it."""
+
+
+def _provider() -> str:
+    """Which model writes Saathi's words. Explicit, never a silent fallback: set LLM_PROVIDER at deploy time."""
+    provider = os.environ.get("LLM_PROVIDER", "bedrock").strip().lower()
+    if provider not in ("bedrock", "anthropic"):
+        raise RuntimeError("LLM_PROVIDER must be bedrock or anthropic")
+    return provider
+
+
+def _anthropic_model():
+    """Claude through Anthropic's API, for accounts where Bedrock model calls are blocked.
+
+    The key lives in Secrets Manager (raasta/runtime, field anthropic_api_key). Answers are still checked by the
+    Bedrock Guardrail's grounding check, and Papa's words are screened by it first (see _input_blocked).
+    """
+    from strands.models.anthropic import AnthropicModel
+
+    from raasta.sim import runtime_secret
+
+    key = runtime_secret().get("anthropic_api_key")
+    if not key:
+        raise RuntimeError("anthropic_api_key is missing from the runtime secret")
+    return AnthropicModel(
+        client_args={"api_key": key, "timeout": 8.0, "max_retries": 0},  # the Lambda cannot outlive a retry
+        model_id=os.environ.get("ANTHROPIC_MODEL_ID", "claude-haiku-5-5"),
+        max_tokens=400,
+    )
+
+
+def _chat_model():
+    return _anthropic_model() if _provider() == "anthropic" else _bedrock_model()
+
+
+def _input_blocked(question: str) -> bool:
+    """Bedrock screens Papa's words inside its own model call; with Claude we ask the same Guardrail directly."""
+    guardrail_id = os.environ.get("BEDROCK_GUARDRAIL_ID")
+    if not guardrail_id:
+        raise RuntimeError("BEDROCK_GUARDRAIL_ID is not set, so questions cannot be checked")
+    client = boto3.client("bedrock-runtime", region_name=os.environ.get("AWS_REGION", "ap-south-1"), config=_AWS)
+    result = client.apply_guardrail(
+        guardrailIdentifier=guardrail_id,
+        guardrailVersion=os.environ.get("BEDROCK_GUARDRAIL_VERSION", "DRAFT"),
+        source="INPUT",
+        content=[{"text": {"text": question}}],
+    )
+    return result["action"] != "NONE"
+
+
 def _guardrail_accepts(question: str, source: str, answer: str) -> bool:
     """Contextual grounding only runs when the source and query are tagged, which Strands does not do for us."""
     guardrail_id = os.environ.get("BEDROCK_GUARDRAIL_ID")
@@ -285,15 +336,17 @@ def ask(
 ) -> dict:
     """Answer one question.
 
-    Returns {"answer_text", "grounded_fact_id", "repeat_count_today", "grounded"}, or {"error": "llm_unavailable", "reason"} if Bedrock
+    Returns {"answer_text", "grounded_fact_id", "repeat_count_today", "grounded"}, or {"error": "llm_unavailable", "reason"} if the model
     fails. DynamoDB, Cedar and directions failures raise. `directions(elder_id)` returns Hinglish walking
     directions, or None when there are none.
     """
     q = _Question(elder_id, directions)
     answer, source, llm_error = UNKNOWN, None, None
     try:
+        if model is None and _provider() == "anthropic" and _input_blocked(question):
+            raise _Screened
         agent = Agent(
-            model=model or _bedrock_model(),
+            model=model or _chat_model(),
             tools=q.tools(),
             system_prompt=SYSTEM_PROMPT,
             callback_handler=None,   # the default prints Papa's conversation to the logs
@@ -306,6 +359,8 @@ def ask(
             source = _verified_source(q, question, text, result.stop_reason)
         if source:
             answer = text
+    except _Screened:
+        pass   # the Guardrail refused Papa's question: he hears UNKNOWN, and the question is still logged below
     except Exception as e:  # noqa: BLE001  any model failure becomes llm_unavailable, logged below
         llm_error = e
     if q.failure:
