@@ -273,9 +273,21 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
         disabled={phase === "thinking" || phase === "calling"}
         className={`saathi-ask ${listening ? "is-listening" : ""}`}
         aria-live="polite"
+        aria-busy={phase === "thinking"}
+        data-phase={phase}
       >
         <span className="saathi-button-icon" aria-hidden>
-          <Icon name={listening ? "sun" : "mic"} size={32} />
+          {listening ? (
+            <span className="voice-activity">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <Icon name="mic" size={32} />
+          )}
         </span>
         <span className="text-3xl font-semibold leading-tight">
           {listening
@@ -289,6 +301,14 @@ function Saathi({ setup }: { setup: DeviceSetup }) {
             ? `${seconds} / ${Math.floor(MAX_SECONDS)} sec`
             : "Ask Saathi"}
         </span>
+        {listening && (
+          <progress
+            className="recording-progress"
+            aria-label="Recording time"
+            max={MAX_SECONDS}
+            value={Math.min(seconds, MAX_SECONDS)}
+          />
+        )}
       </button>
 
       <button

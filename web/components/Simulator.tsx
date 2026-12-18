@@ -55,6 +55,7 @@ const nowMs = () => performance.now();
 
 export default function Simulator() {
   const [walk, setWalk] = useState<Walk | null>(null);
+  const [scenario, setScenario] = useState<string | null>(null);
   const [index, setIndex] = useState(-1);
   const [running, setRunning] = useState(false);
   const [last, setLast] = useState<SimPingResponse | null>(null);
@@ -145,6 +146,7 @@ export default function Simulator() {
       return;
     }
     setWalk(w);
+    setScenario(file);
     if (config.useMocks) resetMockSim();
     stopRef.current = false;
     setRunning(true);
@@ -191,6 +193,7 @@ export default function Simulator() {
               key={wk.file}
               className="btn"
               disabled={running}
+              aria-pressed={scenario === wk.file}
               onClick={() => run(wk.file)}
             >
               <Icon name={wk.file === "normal" ? "walk" : "moon"} size={18} />
@@ -218,18 +221,33 @@ export default function Simulator() {
             : "Connected to the demo API"}
         </span>
       </div>
-      {walk && <p className="text-muted">{walk.description}</p>}
+      {walk && (
+        <div className="sim-walk-description">
+          <span
+            className={`sim-walk-indicator ${running ? "is-running" : ""}`}
+          />
+          <p>{walk.description}</p>
+        </div>
+      )}
       {error && <Notice tone="error">{error}</Notice>}
 
       <div className="sim-map-layout">
-        <MapView
-          home={LOOP[0]}
-          corridor={LOOP}
-          path={path}
-          papa={papa}
-          className="sim-map"
-          label="Simulated walk on the campus loop"
-        />
+        <div className="sim-map-wrap">
+          <div className="sim-map-label">
+            <Icon name="pin" size={14} />
+            <span>
+              Campus practice route<small>A separate demo elder</small>
+            </span>
+          </div>
+          <MapView
+            home={LOOP[0]}
+            corridor={LOOP}
+            path={path}
+            papa={papa}
+            className="sim-map"
+            label="Simulated walk on the campus loop"
+          />
+        </div>
         <div className="sim-readout">
           <div className="sim-readout-header">
             <span>
@@ -245,6 +263,30 @@ export default function Simulator() {
           <BudgetMeter
             budget={last?.risk_budget ?? status?.risk_budget ?? 100}
           />
+          {walk && (
+            <div className="sim-progress">
+              <div>
+                <span>
+                  {running
+                    ? "Walking through the story"
+                    : index >= walk.points.length - 1
+                      ? "Walk complete"
+                      : "Walk paused"}
+                </span>
+                <strong>
+                  {Math.round(
+                    (Math.max(0, index + 1) / walk.points.length) * 100,
+                  )}
+                  %
+                </strong>
+              </div>
+              <progress
+                aria-label="Simulated walk progress"
+                max={walk.points.length}
+                value={Math.max(0, index + 1)}
+              />
+            </div>
+          )}
           <dl className="grid grid-cols-2 gap-y-1 text-sm">
             <dt className="text-muted">State</dt>
             <dd className="font-semibold">
@@ -272,17 +314,16 @@ export default function Simulator() {
 
       {incident && (
         <div className="card space-y-4">
-          <h3 className="text-xl font-semibold">
-            Escalation ladder (Step Functions)
-          </h3>
+          <h3 className="text-xl font-semibold">His circle of care</h3>
           <Ladder stage={incident.stage} />
           <Timeline items={incident.timeline} />
         </div>
       )}
       {!incident && last?.state === "HOME" && index > 2 && (
         <Notice tone="ok">
-          Home. GPS confirmed it twice, 60 s apart: that is the only thing that
-          closes an alert.
+          The simulator reports Papa at home. An active alert closes only after
+          GPS-confirmed home entry and the 60-second check, or an authorised
+          family admin closure.
         </Notice>
       )}
     </section>

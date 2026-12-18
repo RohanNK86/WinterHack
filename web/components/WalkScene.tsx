@@ -1,12 +1,36 @@
 import Icon from "./Icon";
+import { useId } from "react";
 
 /** An illustrative route, never a representation of a person's live location. */
-export default function WalkScene({ small = false }: { small?: boolean }) {
+export default function WalkScene({
+  small = false,
+  phase = 0,
+}: {
+  small?: boolean;
+  phase?: number;
+}) {
+  const id = useId().replace(/:/g, "");
+  const dusk = phase === 1 || phase === 2;
+  const position =
+    phase === 3
+      ? "translate(151 252)"
+      : phase === 2
+        ? "translate(255 143)"
+        : phase === 1
+          ? "translate(315 128)"
+          : "translate(383 80)";
   return (
-    <div className={`walk-scene ${small ? "walk-scene-small" : ""}`}>
+    <div
+      className={`walk-scene scene-phase-${phase} ${small ? "walk-scene-small" : ""}`}
+    >
       <div className="scene-heading">
         <span className="scene-weather">
-          <Icon name="sun" size={17} /> A winter evening
+          <Icon name={dusk ? "moon" : "sun"} size={17} />{" "}
+          {dusk
+            ? "As the light fades"
+            : phase === 3
+              ? "Home, before too long"
+              : "A winter evening"}
         </span>
         <span className="scene-caption">A little company, all the way.</span>
       </div>
@@ -19,7 +43,7 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
       >
         <defs>
           <pattern
-            id="scene-grid"
+            id={`${id}-grid`}
             width="28"
             height="28"
             patternUnits="userSpaceOnUse"
@@ -27,18 +51,18 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
             <circle cx="1" cy="1" r="1" fill="#b7c8ae" opacity=".4" />
           </pattern>
           <linearGradient
-            id="scene-sky"
+            id={`${id}-sky`}
             x1="300"
             y1="0"
             x2="300"
             y2="470"
             gradientUnits="userSpaceOnUse"
           >
-            <stop stopColor="#edf0e3" />
-            <stop offset="1" stopColor="#dae5d2" />
+            <stop stopColor={dusk ? "#cad5ca" : "#edf0e3"} />
+            <stop offset="1" stopColor={dusk ? "#b6c9b8" : "#dae5d2"} />
           </linearGradient>
           <filter
-            id="scene-shadow"
+            id={`${id}-shadow`}
             x="-50%"
             y="-50%"
             width="200%"
@@ -53,8 +77,8 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
             />
           </filter>
         </defs>
-        <rect width="600" height="470" fill="url(#scene-sky)" />
-        <rect width="600" height="470" fill="url(#scene-grid)" />
+        <rect width="600" height="470" fill={`url(#${id}-sky)`} />
+        <rect width="600" height="470" fill={`url(#${id}-grid)`} />
         <path
           d="M-30 350C70 290 75 160 185 140S390 180 440 75 600 0 650 10"
           stroke="#fbfaf2"
@@ -109,7 +133,7 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
         />
         <path
           d="M165 330c-17-45-54-61-34-112s82-61 139-50 103-6 128-46"
-          stroke="#ed754c"
+          stroke={phase === 3 ? "#598064" : "#d5794b"}
           strokeWidth="5"
           strokeDasharray="2 12"
           strokeLinecap="round"
@@ -122,7 +146,7 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
           stroke="#e8a778"
           strokeDasharray="4 5"
         />
-        <g filter="url(#scene-shadow)">
+        <g filter={`url(#${id}-shadow)`}>
           <rect x="123" y="294" width="84" height="67" rx="12" fill="#fffcf4" />
           <path d="m112 301 53-45 53 45" fill="#c76d48" />
           <path d="M151 361v-32a14 14 0 0 1 28 0v32" fill="#24483a" />
@@ -142,7 +166,11 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
         <g stroke="#466047" strokeWidth="3" strokeLinecap="round">
           <path d="M78 360v25m171-43v26m219-126v22M302 76v21" />
         </g>
-        <g transform="translate(383 80)" filter="url(#scene-shadow)">
+        <g
+          className="scene-walker"
+          transform={position}
+          filter={`url(#${id}-shadow)`}
+        >
           <circle cx="15" cy="38" r="36" fill="#fbfaf3" />
           <circle cx="15" cy="12" r="11" fill="#c89170" />
           <path d="M3 8c1-14 23-15 25 0" fill="#eef0e5" />
@@ -183,7 +211,13 @@ export default function WalkScene({ small = false }: { small?: boolean }) {
             fontFamily="system-ui,sans-serif"
             fontWeight="600"
           >
-            The familiar way home
+            {phase === 3
+              ? "Home, sweet home"
+              : phase === 2
+                ? "A little help nearby"
+                : phase === 1
+                  ? "A familiar voice"
+                  : "The familiar way home"}
           </text>
         </g>
         <circle cx="525" cy="62" r="25" fill="#efcf8a" opacity=".75" />

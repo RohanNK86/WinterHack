@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import FamilyShell from "@/components/FamilyShell";
-import { Banner112, Bi, BudgetMeter, Notice } from "@/components/ui";
+import { Banner112, Bi, RiskDial, Notice } from "@/components/ui";
 import { api, errorText, uploadGreeting } from "@/lib/api";
 import { isFamily } from "@/lib/auth";
 import { ago, dateTimeIST, timeIST } from "@/lib/format";
@@ -12,6 +12,7 @@ import { subscribePush } from "@/lib/push";
 import type { ElderStatus } from "@/lib/types";
 import { startRecording, type Recording } from "@/lib/wav";
 import Icon from "@/components/Icon";
+import HomeIllustration from "@/components/HomeIllustration";
 
 export default function HomePage() {
   return (
@@ -29,7 +30,10 @@ function HomeContent() {
   return (
     <>
       <div className="page-intro">
-        <span className="eyebrow">Your circle of care</span>
+        <span className="eyebrow">
+          <Icon name="sun" size={14} />
+          Your circle of care
+        </span>
         <h1>A little peace of mind.</h1>
         <p>
           Papa’s everyday moments, and the people who make them feel like home.
@@ -48,6 +52,44 @@ function HomeContent() {
           <div className="card text-muted">Loading Papa&apos;s status…</div>
         )
       )}
+      <nav className="dashboard-actions" aria-label="Quick actions">
+        <a href={family ? "#memory-book" : "/rescue/"}>
+          <span className="quick-action-icon">
+            <Icon name={family ? "book" : "pin"} size={19} />
+          </span>
+          <span>
+            <strong>
+              {family ? "Add a familiar detail" : "Open the rescue view"}
+            </strong>
+            <small>
+              {family
+                ? "Keep his Memory Book close to home"
+                : "See the alert and how you can help"}
+            </small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </a>
+        <Link href="/doctor/">
+          <span className="quick-action-icon">
+            <Icon name="chart" size={19} />
+          </span>
+          <span>
+            <strong>Notice the little patterns</strong>
+            <small>A view of his week, for the doctor</small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </Link>
+        <Link href="/saathi/">
+          <span className="quick-action-icon">
+            <Icon name="mic" size={19} />
+          </span>
+          <span>
+            <strong>Say hello to Saathi</strong>
+            <small>A little company for his day</small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </Link>
+      </nav>
       {family ? (
         <div className="dashboard-grid">
           <MemoryBook />
@@ -91,38 +133,56 @@ function StatusCard({ s }: { s: ElderStatus }) {
         className={`status-card ${s.state === "ALERT" ? "is-alert" : s.state === "WALKING" ? "is-walking" : ""}`}
         aria-live="polite"
       >
-        <div className="status-card-heading">
-          <span className="status-illustration">
-            <Icon
-              name={
-                s.state === "HOME"
-                  ? "home"
+        <div className="status-hero">
+          <div>
+            <div className="status-card-heading">
+              <span className="status-illustration">
+                <Icon
+                  name={
+                    s.state === "HOME"
+                      ? "home"
+                      : s.state === "WALKING"
+                        ? "walk"
+                        : "heart"
+                  }
+                  size={32}
+                />
+              </span>
+              <h2>
+                <Bi en={headline.en} hi={headline.hi} />
+              </h2>
+              <span className="status-pill">
+                <span className="status-dot" />
+                {s.state === "HOME"
+                  ? "At home"
                   : s.state === "WALKING"
-                    ? "walk"
-                    : "heart"
-              }
-              size={32}
-            />
-          </span>
-          <h2>
-            <Bi en={headline.en} hi={headline.hi} />
-          </h2>
-          <span className="status-pill">
-            <span className="status-dot" />
-            {s.state === "HOME"
-              ? "At home"
-              : s.state === "WALKING"
-                ? "Out for a walk"
-                : "Help needed"}
-          </span>
+                    ? "Out for a walk"
+                    : "Help needed"}
+              </span>
+            </div>
+            {s.state === "ALERT" && (
+              <Link href="/rescue/" className="btn btn-alert mt-4">
+                Open the rescue view <Icon name="arrow" size={16} />
+              </Link>
+            )}
+          </div>
+          <HomeIllustration state={s.state} />
         </div>
-        {s.state === "ALERT" && (
-          <Link href="/rescue/" className="btn btn-alert mt-4">
-            Open the rescue view <Icon name="arrow" size={16} />
-          </Link>
-        )}
         <div className="status-bottom">
-          <BudgetMeter budget={s.risk_budget} size="sm" />
+          <div className="status-budget">
+            <RiskDial budget={s.risk_budget} />
+            <div>
+              <span className="eyebrow">Winter Risk Budget</span>
+              <strong>
+                {s.risk_budget <= 20
+                  ? "Time to reach out"
+                  : s.risk_budget <= 40
+                    ? "A little attention"
+                    : "Room for his routine"}
+              </strong>
+              <p>Only an unusual walk uses the budget.</p>
+            </div>
+          </div>
           <p className="status-privacy">
             <Icon name="shield" size={17} />
             His location stays private at home and on a normal walk. The map
@@ -276,7 +336,7 @@ function MemoryBook() {
   }
 
   return (
-    <section className="card memory-card space-y-4">
+    <section id="memory-book" className="card memory-card space-y-4">
       <div>
         <div className="card-title">
           <span className="icon-tile">
