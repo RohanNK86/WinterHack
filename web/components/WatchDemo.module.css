@@ -113,16 +113,19 @@
 }
 .previewLabel {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  font-size: 0.75rem;
-  color: #557046;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #55664a;
 }
-.previewLabel > span:last-child {
-  margin-left: auto;
-  color: #758269;
-  font-size: 0.62rem;
+.previewLabel > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #385d36;
 }
 .deviceStage {
   position: relative;
@@ -262,6 +265,54 @@
 }
 .ringing {
   animation: ring-glow 2.4s ease-in-out infinite;
+}
+/* Two buzzes and a pause, like a real incoming call. Stops as soon as the call is answered. */
+.watchRinging {
+  animation: watch-buzz 2.4s linear infinite;
+}
+.ripples,
+.ripples > i {
+  position: absolute;
+  z-index: -2;
+}
+.ripples {
+  width: 250px;
+  height: 250px;
+}
+.ripples > i {
+  inset: 0;
+  border: 2px solid #5c804c;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring-ripple 2.4s ease-out infinite;
+}
+.ripples > i + i {
+  animation-delay: 0.45s;
+}
+.answer > .tapMe {
+  animation: tap-me 1.2s ease-out infinite;
+}
+.tapHint {
+  position: absolute;
+  left: 3px;
+  bottom: 30px;
+  padding: 9px 13px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+  background: #385d36;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.tapHint::before {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: rotate(45deg);
 }
 .caller {
   display: block;
@@ -472,6 +523,49 @@
     box-shadow: 0 0 0 7px #b4d38a0c;
   }
 }
+@keyframes watch-buzz {
+  0%,
+  18%,
+  26%,
+  44%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  3%,
+  9%,
+  15%,
+  29%,
+  35%,
+  41% {
+    transform: rotate(-9deg) translateX(-2px);
+  }
+  6%,
+  12%,
+  32%,
+  38% {
+    transform: rotate(-5deg) translateX(2px);
+  }
+}
+@keyframes ring-ripple {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.9);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes tap-me {
+  0% {
+    box-shadow: 0 0 0 0 #a9d58fb0;
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 13px #a9d58f00;
+  }
+}
 @media (max-width: 1100px) {
   .layout {
     gap: 30px;
@@ -526,11 +620,11 @@
     padding: 20px 21px;
     border-radius: 20px;
   }
-  .previewLabel {
-    font-size: 0.7rem;
+  .previewLabel > strong {
+    font-size: 0.95rem;
   }
-  .previewLabel > span:last-child {
-    font-size: 0.54rem;
+  .tapHint {
+    bottom: 18px;
   }
   .deviceStage {
     min-height: 447px;
@@ -581,13 +675,12 @@
   .screen {
     padding-inline: 15px;
   }
-  .previewLabel {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ringing {
+  .ringing,
+  .watchRinging,
+  .ripples > i,
+  .answer > .tapMe {
     animation: none;
   }
   .controls > button > span {
