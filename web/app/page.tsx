@@ -46,7 +46,7 @@ export default function Landing() {
             Meet Saathi
           </Link>
           <a href="#on-his-wrist" className="landing-nav-link">
-            The watch
+            Try the watch
           </a>
           <Link href="/saathi/" className="landing-mobile-saathi">
             Saathi <Icon name="mic" size={15} />
@@ -150,7 +150,7 @@ export default function Landing() {
                 <p>{f.body}</p>
                 {f.icon === "heart" ? (
                   <a href="#on-his-wrist" className="feature-note">
-                    See how the watch works <Icon name="arrow" size={14} />
+                    Try answering on his watch <Icon name="arrow" size={14} />
                   </a>
                 ) : (
                   <span className="feature-note">

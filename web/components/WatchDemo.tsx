@@ -9,7 +9,7 @@ type CallPhase = "ringing" | "connected" | "replied" | "ended" | "declined";
 
 const CAPTIONS: Record<CallPhase, string> = {
   ringing:
-    "Try the green Answer button. This is a silent visual preview; it does not place a call.",
+    "Papa’s watch is ringing. Tap the green Answer button on it. This is a silent preview; it does not place a real call.",
   connected:
     "The watch plays the call through its speaker. Papa listens to the guidance, then replies when prompted.",
   replied:
@@ -18,6 +18,12 @@ const CAPTIONS: Record<CallPhase, string> = {
     "The call has ended in this preview. Ending a real call does not close an active alert.",
   declined:
     "A missed or declined call does not confirm safety. During an alert, the escalation workflow can continue to family.",
+};
+
+/** Points at the watch button to tap next, so visitors know the picture is interactive. */
+const TAP_HINTS: Partial<Record<CallPhase, string>> = {
+  ringing: "Tap Answer",
+  connected: "Now tap Try reply",
 };
 
 export default function WatchDemo() {
@@ -104,14 +110,25 @@ export default function WatchDemo() {
         </div>
         <div className={styles.preview}>
           <div className={styles.previewLabel}>
-            <span className="status-dot" /> Try the watch call{" "}
-            <span>Interactive illustration</span>
+            <strong>
+              <Icon name="watch" size={19} /> This watch is interactive. Play
+              with it!
+            </strong>
+            <span>Tap the buttons on its screen, just as Papa would.</span>
           </div>
           <div className={styles.deviceStage}>
             <span className={styles.orbit} aria-hidden="true" />
             <span className={styles.orbitOuter} aria-hidden="true" />
             <div className={styles.strap} aria-hidden="true" />
-            <div className={styles.watch}>
+            {phase === "ringing" && (
+              <span className={styles.ripples} aria-hidden="true">
+                <i />
+                <i />
+              </span>
+            )}
+            <div
+              className={`${styles.watch} ${phase === "ringing" ? styles.watchRinging : ""}`}
+            >
               <div className={styles.screen} data-phase={phase}>
                 <div className={styles.screenTop}>
                   <span>Preview</span>
@@ -194,7 +211,7 @@ export default function WatchDemo() {
                       )
                     }
                   >
-                    <span>
+                    <span className={TAP_HINTS[phase] ? styles.tapMe : ""}>
                       <Icon
                         name={
                           phase === "ringing"
@@ -237,6 +254,11 @@ export default function WatchDemo() {
                 </div>
               </div>
             </div>
+            {TAP_HINTS[phase] && (
+              <span className={styles.tapHint} aria-hidden="true">
+                {TAP_HINTS[phase]}
+              </span>
+            )}
             <span className={styles.watchSideNote}>
               <Icon name="bluetooth" size={15} /> Paired to his phone
             </span>
