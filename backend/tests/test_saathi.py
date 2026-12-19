@@ -245,6 +245,16 @@ def test_hindi_script_question_is_romanized_for_the_model_and_the_guardrail_but_
     assert rows(table, "Q#")[0]["question_text"] == heard
 
 
+def test_question_already_in_roman_script_is_not_romanized_twice(table, monkeypatch):
+    """A phone call romanizes in an earlier request, so the answer fits Twilio's 15 s."""
+    seen = []
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(saathi, "_romanize", lambda text: pytest.fail("romanized twice"))
+    monkeypatch.setattr(saathi, "_input_blocked", lambda text: seen.append(text) or True)
+    saathi.ask("papa", "प्रिया कब आएगी?", "CALL", spoken="Priya kab aayegi?")
+    assert seen == ["Priya kab aayegi?"]
+
+
 def test_roman_question_is_not_sent_for_romanizing(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setattr(saathi, "_romanize", lambda text: (_ for _ in ()).throw(AssertionError("not needed")))
