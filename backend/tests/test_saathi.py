@@ -362,3 +362,12 @@ def test_bedrock_blocking_medical_advice_gives_the_safe_line():
                 yield {"messageStop": {"stopReason": "guardrail_intervened"}} if "messageStop" in event else event
 
     assert unknown(saathi.ask("papa", "Do goli le loon?", model=Blocked("Haan Papa, le lijiye.")))
+
+
+def test_small_talk_must_carry_no_facts():
+    from raasta.agent.saathi import _chat_ok
+
+    assert _chat_ok("Papa, thand hai, shawl odh lijiye. Main yahin hoon.")
+    assert not _chat_ok("Papa, Priya 10 baje aayegi.")
+    assert not _chat_ok("Papa, dawai le lijiye.")
+    assert not _chat_ok("Papa, Shanivaar ko milenge.")
