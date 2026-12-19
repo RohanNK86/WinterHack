@@ -14,6 +14,8 @@ import type { LonLat } from "@/lib/geo";
 import { resetMockSim } from "@/lib/mockSim";
 import type { ElderStatus, SimPingResponse } from "@/lib/types";
 import Icon from "./Icon";
+import WinterEvening from "./WinterEvening";
+import { DEMO_EVENING, type WinterEvening as Evening } from "@/lib/winter";
 
 interface WalkPoint {
   lat: number;
@@ -27,6 +29,8 @@ interface Walk {
   description: string;
   sim_seconds_per_point: number;
   replay_ms_per_point: number;
+  /** The winter evening this walk happens in (lib/demo-evening.json, copied in by make-walks). */
+  evening?: Evening;
   points: WalkPoint[];
 }
 
@@ -183,6 +187,7 @@ export default function Simulator() {
       ? Math.round(((index + 1) * walk.sim_seconds_per_point) / 60)
       : 0;
   const incident = status?.incident ?? null;
+  const evening = walk?.evening ?? DEMO_EVENING;
 
   return (
     <section id="walk" className="simulator space-y-4">
@@ -230,6 +235,14 @@ export default function Simulator() {
         </div>
       )}
       {error && <Notice tone="error">{error}</Notice>}
+
+      <WinterEvening
+        evening={evening}
+        // Offline the "server" is the story evening itself; only real API weather replaces it.
+        serverWeather={config.useMocks ? null : status?.weather}
+        simMin={walk && index >= 0 ? simMin : null}
+        startBattery={walk?.points[0]?.batt ?? null}
+      />
 
       <div className="sim-map-layout">
         <div className="sim-map-wrap">

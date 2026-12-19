@@ -1300,6 +1300,172 @@
   font-size: 0.66rem;
   margin-top: 15px;
 }
+/* Walk Papa: the winter evening (cold, fog, sunset, pre-walk nudge) */
+.winter-evening {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  grid-template-areas:
+    "head head"
+    "stats nudge"
+    "rule rule";
+  gap: 16px 22px;
+  margin-bottom: 20px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  color: #eef3ea;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(233, 164, 110, 0.28), transparent 55%),
+    linear-gradient(160deg, #1f4a3d 0%, var(--night) 70%);
+  border: 1px solid #2c5a4b;
+}
+.winter-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.winter-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.winter-title svg {
+  color: #f2c48d;
+}
+.winter-title small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.66rem;
+  color: #b9cbbd;
+}
+.winter-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: #d5e2d6;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-variant-numeric: tabular-nums;
+}
+.winter-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.winter-stats > div {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+}
+.winter-stats dt {
+  font-size: 0.58rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #a9bdae;
+}
+.winter-stats dd {
+  margin-top: 4px;
+}
+.winter-stats strong {
+  display: block;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.winter-stats dd span {
+  font-size: 0.66rem;
+  color: #c9d8cc;
+}
+.winter-nudge {
+  grid-area: nudge;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: #fbf4ea;
+  color: #3d3326;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.winter-nudge-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--saffron);
+  color: #fff;
+}
+.winter-nudge p {
+  display: grid;
+  gap: 3px;
+}
+.winter-nudge-when {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9a6b45;
+}
+.winter-nudge-text {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.winter-nudge-en {
+  font-size: 0.68rem;
+  color: #7a6a58;
+}
+.winter-rule {
+  grid-area: rule;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: #c9d8cc;
+}
+.winter-rule svg {
+  flex: none;
+  margin-top: 3px;
+}
+.winter-rule strong {
+  color: #f2c48d;
+}
+@media (max-width: 860px) {
+  .winter-evening {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "head"
+      "stats"
+      "nudge"
+      "rule";
+    padding: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .winter-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .winter-stats {
+    gap: 6px;
+  }
+  .winter-stats > div {
+    padding: 10px 8px;
+  }
+  .winter-stats strong {
+    font-size: 1rem;
+  }
+}
 .ladder {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

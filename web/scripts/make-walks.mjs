@@ -12,6 +12,9 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const { loop, measured } = JSON.parse(readFileSync(join(here, "../../phone/campus_loop.json"), "utf8"));
 const outDir = join(here, "../public/walks");
+// The winter evening both walks happen in (7 °C, dense fog, sunset 20 min in): lib/demo-evening.json.
+const evening = JSON.parse(readFileSync(join(here, "../lib/demo-evening.json"), "utf8"));
+delete evening._note;
 mkdirSync(outDir, { recursive: true });
 
 const [lon0, lat0] = loop[0];
@@ -81,6 +84,7 @@ const meta = (name, title, description, points) => ({
   sim_seconds_per_point: SIM_SECONDS_PER_POINT,
   replay_ms_per_point: 1000,
   loop_measured: Boolean(measured),
+  evening,
   points,
 });
 
