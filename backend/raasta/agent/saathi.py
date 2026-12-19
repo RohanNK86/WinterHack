@@ -33,7 +33,8 @@ SAATHI = Principal("Agent", "saathi")
 UNKNOWN = "Pakka nahi pata, Priya se poochte hain."
 DIRECTIONS = "directions"
 CLOCK = "clock"
-NOT_FACTS = (DIRECTIONS, CLOCK)   # sources written by code, so they have no Memory Book fact_id
+GENERAL = "general"
+NOT_FACTS = (DIRECTIONS, CLOCK, GENERAL)   # sources written by code, so they have no Memory Book fact_id
 _DAYS = ("Somvaar", "Mangalvaar", "Budhvaar", "Guruvaar", "Shukravaar", "Shanivaar", "Ravivaar")
 TOPICS = ("family_visit", "medicine", "home", "time", "food", "other")
 # Inside the 29 s API Lambda, with room left for Transcribe and Polly.
@@ -53,10 +54,15 @@ HAR SAWAAL PAR YEH KARNA HAI
 1. Ghar ka raasta poochhein to get_directions_home. Baaki har sawaal par read_memory_book.
 2. Phir log_question: topic, aur fact_id us fact ki jisse jawab mila. Raaste ke liye fact_id "{DIRECTIONS}".
    Samay, din ya tareekh ke liye fact_id "{CLOCK}" (read_memory_book ke saath milta hai).
-   Koi fact jawab nahi deti to fact_id khaali "" rakhiye.
+   Aam baat-cheet (hal-chaal, "kaun ho aap", thand, shawl, chai, akelapan, ghabrahat, shubh-ratri, dhanyavaad,
+   kahani, bhajan, mausam) ke liye fact_id "{GENERAL}". Koi fact jawab nahi deti aur baat family ya dawai ki hai
+   to fact_id khaali "" rakhiye.
 3. Phir Papa ko jawab dijiye.
 
 SACH KE NIYAM
+- Papa ka sawaal fact se milta-julta ho (alag shabd, wahi matlab) to wahi fact dijiye. "UNKNOWN" tabhi jab sach mein koi fact na ho.
+- Aam baat-cheet par 1-2 chhote, garam, sach vaakya boliye. Usmein koi number, samay, din, naam, waada ya dawai
+  mat daliye. Ghabrahat ho to bolo: shaant rahiye, main saath hoon, aur Priya ko batata hoon.
 - Sirf wahi boliye jo us fact mein likha hai. Kuch mat jodiye: na khaana, na wajah, na waada.
 - Numbers aur samay waise hi digits mein likhiye jaise fact mein hain ("10 baje").
 - Fact nahi mili to sirf yeh boliye: "{UNKNOWN}"
@@ -340,7 +346,18 @@ def _spoken_text(message: dict) -> str:
     return " ".join(text.split())
 
 
+def _chat_ok(answer: str) -> bool:
+    """Small talk is not grounded in a fact, so code makes sure it carries no facts: no numbers, days or names."""
+    if not answer or len(answer) > 300 or UNKNOWN.rstrip(".") in answer:
+        return False
+    if re.search(r"\d", answer) or _numbers(answer) or _days(answer):
+        return False
+    return not re.search(r"dawai|goli|tablet|injection|doctor|Priya|Rohit|Sharma", answer, re.IGNORECASE)
+
+
 def _verified_source(q: _Question, question: str, answer: str, stop_reason: str) -> dict | None:
+    if q.claimed_id == GENERAL and stop_reason == "end_turn" and _chat_ok(answer):
+        return {"topic": q.topic, "text": answer}
     source = q.sources.get(q.claimed_id) if q.claimed_id else None
     if source is None or stop_reason != "end_turn" or not answer or UNKNOWN.rstrip(".") in answer:
         return None
