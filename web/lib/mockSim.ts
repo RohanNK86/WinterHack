@@ -4,18 +4,14 @@
 
 import campusLoop from "../../phone/campus_loop.json";
 import { distanceM, distanceToLineM, closed, type LonLat } from "./geo";
+import { DEMO_EVENING, minutesOfDay, weatherMultiplier } from "./winter";
 import type { ElderStatus, SimPingRequest, SimPingResponse, RiskAction, TimelineEvent } from "./types";
 
 // ---- risk.py, line for line
 const GRACE_MIN = 10;
 const DRAIN_OVERDUE = 2;
 const DRAIN_OFF_ROUTE = 6;
-const WEATHER_CAP = 3;
 const SIGNAL_LOST_AFTER_MIN = 5;
-const light = (m: number) => (m > 15 ? 1 : m > 0 ? 1.3 : 1.8);
-const temp = (t: number) => (t > 15 ? 1 : t >= 10 ? 1.2 : 1.5);
-const fog = (v: number) => (v > 1000 ? 1 : v >= 400 ? 1.2 : 1.5);
-const weatherMult = (minToSunset: number, t: number, v: number) => Math.min(WEATHER_CAP, light(minToSunset) * temp(t) * fog(v));
 function routeDrain(inside: boolean, elapsed: number, usual: number, silentMin: number) {
   if (silentMin >= SIGNAL_LOST_AFTER_MIN || !inside) return DRAIN_OFF_ROUTE;
   return elapsed <= usual + GRACE_MIN ? 0 : DRAIN_OVERDUE;
@@ -33,8 +29,10 @@ const inCorridor = (lat: number, lon: number) => distanceToLineM([lon, lat], clo
 const STAGES = ["ASK_PAPA", "DAUGHTER", "NEIGHBOUR", "GUARD", "EVERYONE"] as const;
 const NOTIFY: Record<string, string> = { DAUGHTER: "priya", NEIGHBOUR: "sharma-ji", GUARD: "guard-1" };
 const STAGE_SIM_SECONDS = 180; // one ladder stage per 3 sim-minutes (6 s of replay at 30x)
-const WEATHER = { temp_c: 7, visibility_m: 800 };
-const USUAL_MIN = 35;
+// The demo's winter evening (lib/demo-evening.json): 7 °C, dense fog, sunset 20 min after he sets out.
+const WEATHER = { temp_c: DEMO_EVENING.temp_c, visibility_m: DEMO_EVENING.visibility_m };
+const USUAL_MIN = DEMO_EVENING.usual_walk_min;
+const SUNSET_AFTER_START_MIN = minutesOfDay(DEMO_EVENING.sunset_local) - minutesOfDay(DEMO_EVENING.walk_start_local);
 
 interface SimState {
   insideHome: boolean;
@@ -84,11 +82,11 @@ export function mockSimPing(p: SimPingRequest): SimPingResponse {
   const corridor = inCorridor(p.lat, p.lon);
 
   if (s.insideHome && !home) {
-    // EXIT home: a new walk, budget 100. Dusk falls 20 sim-minutes in, so a late walk drains faster.
+    // EXIT home: a new walk, budget 100. Dusk falls during the walk, so a wrong turn drains faster.
     s.walkStartedAt = p.tst;
     s.returnedAt = null;
     s.budget = 100;
-    s.sunset = p.tst + 20 * 60;
+    s.sunset = p.tst + SUNSET_AFTER_START_MIN * 60;
     s.sent = { nudge: false, ask: false, escalate: false };
     s.pendingNudgeAt = null;
     s.insideHome = false;
@@ -113,7 +111,7 @@ export function mockSimPing(p: SimPingRequest): SimPingResponse {
     const minToSunset = s.sunset !== null ? (s.sunset - p.tst) / 60 : 60;
     drain =
       routeDrain(corridor, (p.tst - s.walkStartedAt) / 60, USUAL_MIN, (p.tst - previous) / 60) *
-      weatherMult(minToSunset, WEATHER.temp_c, WEATHER.visibility_m);
+      weatherMultiplier(minToSunset, WEATHER.temp_c, WEATHER.visibility_m);
     s.budget = Math.max(0, Math.min(100, s.budget - drain * ((p.tst - previous) / 60)));
   } else {
     s.budget = 100;
@@ -186,7 +184,7 @@ export function mockSimStatus(): ElderStatus {
     weather: {
       temp_c: WEATHER.temp_c,
       visibility_m: WEATHER.visibility_m,
-      sunset_local: s.sunset ? new Date(s.sunset * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : null,
+      sunset_local: DEMO_EVENING.sunset_local,
       minutes_to_sunset: s.sunset && at ? Math.round((s.sunset - at) / 60) : null,
     },
     last_walk: {

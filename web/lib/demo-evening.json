@@ -1,0 +1,9 @@
+{
+  "_note": "The winter evening the Walk Papa demo tells its story in. Read by scripts/make-walks.mjs (copied into each walk file), lib/mockSim.ts (offline risk engine) and components/Simulator.tsx (shown when the API has no weather for papa-demo). Times are Papa's local clock (IST).",
+  "temp_c": 7,
+  "visibility_m": 300,
+  "walk_start_local": "17:00",
+  "sunset_local": "17:20",
+  "prewalk_nudge_local": "16:45",
+  "usual_walk_min": 35
+}
