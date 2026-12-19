@@ -1,140 +1,175 @@
 # Raasta
 
-**A winter walk-home companion for a parent with early dementia.** A pocket phone is the brain, a ₹1,500 Fire-Boltt Bluetooth-calling watch is what he notices, and AWS enforces the safety rules in code.
+**A winter walk-home companion for a parent living with early dementia.**
 
-Winter Hacks 2026 · WeMakeDevs × AWS Builder Center · theme: winter.
+Winter Hacks 2026 · WeMakeDevs × AWS Builder Center · Built on AWS in Mumbai (`ap-south-1`)
 
-| | |
-|---|---|
-| **Live app** | TODO(G9): Amplify URL |
-| **Demo video (< 3 min)** | TODO(G11): video link |
-| **Try it without logging in** | Open the live app → **Walk Papa** (simulator, shared demo elder `papa-demo`) |
-| **Region** | `ap-south-1` (Mumbai) |
+[Try the live demo](https://raasta-web.amplify.app/#try-raasta) · [Try the watch preview](https://raasta-web.amplify.app/#on-his-wrist) · [Architecture](#architecture) · [AWS services](#aws-services)
 
-> Not a medical device or an emergency service. **112 is always shown.**
+## The winter problem
 
----
+Papa takes the same evening walk every day. In winter, the sun can set while he is still out. Fog hides familiar landmarks, and a wrong turn leaves him out in the cold for longer. His family needs to know when to step in while giving him the privacy to take an ordinary walk on his own.
 
-## Judge this in 90 seconds
+Raasta uses the phone in Papa's pocket for background GPS and a Bluetooth-calling watch for Hindi nudges and calls. On a routine walk, it stays quiet. If he strays, runs late, or loses phone signal, winter conditions make it reach out sooner. If Papa still needs help, Raasta contacts the people he knows in order and gives notified responders a walking route to help him get home.
 
-1. **The problem (10 s).** Papa, 74, early dementia, walks at 5 PM. In December the sun sets at 5:20, fog rolls in, it is 7 °C, and a lane he has walked for 30 years suddenly looks like nowhere. Up to half of people with dementia who are not found within 24 h come to serious harm ([Rowe et al. 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3141319)).
-2. **Open the live app → Walk Papa (20 s).** On the usual route, on time, **nothing happens**, in any weather. Nobody sees his location.
-3. **Drag him off route (20 s).** The **Winter Risk Budget** starts draining, faster at dusk, in cold and fog. At 40 his watch buzzes; at 20 his phone rings and he answers **on his wrist** in Hindi, with the real place name and the way home.
-4. **The ladder (20 s).** No proof he is safe → daughter → neighbour → colony guard → everyone. Each person sees the live map **only once the ladder reaches them**. "I'm with Papa" works only within 50 m.
-5. **Found = GPS (10 s).** "Haan, theek hoon" never closes the alert. Only a Location Service home ENTER that is still true 60 s later does. Every decision is a Cedar policy with an audit row.
-6. **For the doctor (10 s).** Repeated questions to Saathi are timed against sunset and emailed weekly: *a pattern to show his doctor, not a diagnosis.*
+## Try the live demo
 
-## Four rules, enforced in code
+1. Open the demo and choose **Normal evening walk**. Watch Papa stay on his route and the risk budget stay at 100. [Open Walk Papa](https://raasta-web.amplify.app/#try-raasta)
+2. Run **Lost at dusk**. Watch the budget fall and the timeline change as Papa leaves the usual corridor. The scripted evening starts at 7 °C with 300 metres of visibility and a 5:20 PM sunset. The winter panel shows Papa's pre-walk reminder and uses live weather when available.
+3. Tap the ringing watch preview to see what answering on the wrist looks like. The public simulator uses a shared demo profile and a recorded campus route. The watch preview is interactive in the browser. [Open the watch preview](https://raasta-web.amplify.app/#on-his-wrist)
 
-1. **Winter Risk Budget** ([`backend/raasta/risk.py`](backend/raasta/risk.py)): only something unusual drains it (off route, overdue, phone silent); dusk × cold × fog multiply the drain, capped at 3×. A normal December evening walk never alerts. Asserted in [`test_risk_budget.py`](backend/tests/test_risk_budget.py).
-2. **Privacy lives in Cedar** ([`policies/`](policies/)): nobody sees Papa's location while he is home; responders see it only once escalation reaches them. Same policy files in CI (cedarpy) and in production (Amazon Verified Permissions).
-3. **"Found" is proven by GPS:** only `System::"geofence-handler"` with a confirmed home ENTER may close an incident, and a test greps the code so nothing else can claim that proof ([`test_safety_code.py`](backend/tests/test_safety_code.py)).
-4. **The model chooses words; code decides actions.** Saathi (Strands + Bedrock) answers only from the family's Memory Book, behind a Bedrock Guardrail; it can never read location, page anyone or close an incident.
+The signed-in family portal adds the Memory Book, a rescue map and incident timeline, authorization audits, and reports a family can share with a doctor. [Open the family portal](https://raasta-web.amplify.app/login/)
+
+## How Raasta decides when to help
+
+Every walk starts with a **Winter Risk Budget** of 100. Going off route, running more than 10 minutes past the usual walk time, or going five minutes without a GPS fix while out drains the budget. Dusk, cold, and fog multiply that drain by up to **3×**. A routine, on-time walk with a working signal keeps its full budget even in the worst weather. [Risk engine](backend/raasta/risk.py)
+
+| What Raasta sees | What it does |
+| --- | --- |
+| Cold, early darkness, or a low battery before the walk | Sends a reminder about taking a shawl, the time it gets dark, or charging the phone. |
+| Budget reaches **40** | Sends Papa a Hindi nudge through the phone's Web Push subscription. A compatible paired watch can display it. |
+| Budget reaches **20** | Opens an incident and starts the **Ask Papa** stage in Step Functions. Twilio calls the phone so Papa can answer on his wrist and hear the way home in Hindi. |
+| The check-in expires without confirmed safety | Pages the daughter or immediate family, then a neighbour, then the colony guard, then all configured responders. Each stage has a timeout, and an accepted alert gives the responder time to reach Papa. |
+| Budget reaches **0** | Publishes an `ESCALATE` risk event. The escalation workflow started at 20 and advances through its stage timeouts and responder actions. |
+| Papa re-enters the home geofence and a later GPS fix confirms it after **at least 60 seconds** | Closes the incident, resumes the workflow with the confirmed-home outcome, and sends an update to responders who were already alerted. |
+
+- **Location access follows the incident.** Cedar hides live location while Papa is home and allows it only to eligible responders already notified about an active incident. The audit records the policy decision. [Cedar policies](policies/)
+- **Being with Papa and getting home are different states.** A notified responder must be within 50 metres of the last GPS fix to mark **I'm with Papa**. A family admin can then close the incident with an audited reason, for example if Papa went to a relative's home. Automatic closure requires confirmed home GPS. A verbal reply is recorded on the incident timeline. [Rescue logic](backend/raasta/rescue.py) · [Home confirmation](backend/raasta/handlers/geofence_event.py)
+- **Saathi answers within defined limits.** The Hindi companion uses facts from the family's Memory Book, the current time, and directions generated by application code. Cedar limits its tools, Bedrock Guardrails checks answers, and Saathi defers to family when the source cannot support an answer. The agent cannot retrieve raw live location, page responders, or close incidents. [Saathi agent](backend/raasta/agent/saathi.py)
+- **Families can see patterns over time.** The doctor view shows repeated questions relative to sunset and evening walk metrics including loop time, stops after dark, distance from home, and GPS trace patterns. A scheduled email gives the family the same weekly evidence to discuss with a doctor. [Doctor view](web/app/doctor/page.tsx) · [Weekly report](backend/raasta/handlers/weekly_report.py)
 
 ## Architecture
 
+### Walking, escalation, and rescue
+
 ```mermaid
-flowchart LR
-  subgraph Papa
-    OT[OwnTracks on phone<br/>background GPS]
-    W[Fire-Boltt watch<br/>Bluetooth calls + Web Push]
-    PWA[Saathi PWA]
-  end
-  subgraph Family
-    WEB[Next.js web<br/>Amplify Hosting]
-  end
-  OT -->|HTTPS ping| API[API Gateway HTTP API<br/>+ Lambda FastAPI]
-  PWA --> API
-  WEB -->|Cognito JWT| API
-  API --> DDB[(DynamoDB)]
-  API --> AVP{{Verified Permissions<br/>Cedar}}
-  API --> LOC[Amazon Location<br/>tracker · geofences · places · routes]
-  LOC -->|ENTER / EXIT| EB[EventBridge]
-  API -->|risk action| EB
-  EB --> SFN[Step Functions<br/>escalation ladder]
-  SFN --> NOTIFY[Lambda notify]
-  NOTIFY -->|call| TW[Twilio] --> W
-  NOTIFY -->|Web Push| W
-  NOTIFY -->|Web Push| WEB
-  PWA --> AG[Strands agent<br/>Bedrock Nova 2 Lite + Guardrail]
-  AG --> POLLY[Polly Kajal hi-IN]
-  PWA -->|voice| TR[Transcribe hi-IN]
-  SCH[EventBridge Scheduler] -->|weather 5 min · weekly report| API
-  SCH --> SES[SES weekly email]
+flowchart TB
+    Phone["Papa's phone · OwnTracks"] -->|POST /gps/ping| Gateway["Amazon API Gateway · HTTP API"]
+    Visitor["Family, responders,<br/>and demo visitors"] --> Hosting["AWS Amplify Hosting<br/>Next.js web app"]
+    Hosting -->|Sign-in| Cognito["Amazon Cognito"]
+    Cognito -->|JWT validation on protected routes| Gateway
+    Hosting -->|Demo replay, rescue, and reports| Gateway
+    Gateway --> API["AWS Lambda<br/>FastAPI, Cedar, and risk engine"]
+
+    API -->|GPS update and geofence checks| Location["Amazon Location Service<br/>Tracker and geofences"]
+    Location -->|ENTER and EXIT| DefaultBus["Amazon EventBridge · default bus"]
+    DefaultBus --> Geofence["AWS Lambda · geofence events"]
+    API -->|Recheck home after 60 seconds| Home["Home confirmation<br/>Runs in API Lambda"]
+    API -->|Profiles, pings, incidents, and audit| Data[("Amazon DynamoDB")]
+    Geofence -->|Record ENTER and EXIT| Data
+    Home -->|Close incident and record walk| Data
+
+    API -->|ASK_PAPA at 20| RiskBus["Amazon EventBridge<br/>Raasta event bus"]
+    RiskBus --> Notify["AWS Lambda · escalation handler"]
+    Notify -->|Start execution| Ladder["AWS Step Functions<br/>Escalation ladder"]
+    Ladder -->|Wait for stage task token| Notify
+    API -->|Authorized responder action| Ladder
+    Home -->|Confirmed home| Ladder
+    Notify -->|Phone calls| Twilio["Twilio Voice"]
+    Twilio -->|Signed call webhooks| Gateway
+    Twilio -->|Phone relays call over Bluetooth| Watch["Papa's watch"]
+    API -->|Wrist nudge| Push["Web Push"]
+    Notify -->|Responder alerts| Push
+    Home -->|Home confirmation| Push
+
+    API -->|Authorized place and route lookup| MapServices["Amazon Location<br/>Places and Routes"]
+    Hosting -->|Base map tiles| Maps["Amazon Location · Maps"]
 ```
 
-## AWS: every service has one job
+### Saathi's Hindi voice
 
-| Job | Service |
-|---|---|
-| Papa's position, home + route geofences, ENTER/EXIT | **Amazon Location Service** (tracker with accuracy filtering, geofence collection) |
-| "Aap Aminabad market mein hain" + the way home | **Location Places** (reverse geocode) + **Location Routes** |
-| Rescue map in the web app | **Location Maps** (API key) |
-| Geofence events and risk actions | **Amazon EventBridge** (default + `raasta` bus) |
-| Weather every 5 min, silent-phone check every minute, weekly doctor report | **EventBridge Scheduler** (IST time zone) |
-| Escalation ladder that waits for proof | **AWS Step Functions** (`waitForTaskToken`, one token per stage) |
-| Every authorization decision | **Amazon Verified Permissions** (Cedar), policy id in every audit row |
-| Saathi answers | **Strands Agents** + **Amazon Bedrock** (Nova 2 Lite) |
-| "Never guess", no medical advice | **Bedrock Guardrails** (contextual grounding + denied topics) |
-| Hindi voice / Hindi speech | **Amazon Polly** (Kajal, neural) / **Amazon Transcribe** (hi-IN, streaming) |
-| All state | **Amazon DynamoDB** single table (PITR, TTL, GSI) |
-| Daughter's recorded greeting, spoken answers | **Amazon S3** (presigned URLs) |
-| API | **API Gateway HTTP API** (JWT authorizer, throttling) + **AWS Lambda** (Python 3.12, arm64, X-Ray) |
-| Family / neighbour / guard / admin identity | **Amazon Cognito** (groups → Cedar roles) |
-| Web hosting | **AWS Amplify Hosting** |
-| Twilio, device and Web Push keys | **AWS Secrets Manager** |
-| Weekly report email / ops topic | **Amazon SES** / **Amazon SNS** |
-| Metrics, alarms, traces, measured latency | **Amazon CloudWatch** + **AWS X-Ray** |
-| Cost guard | **AWS Budgets** |
-| Infra as code, deploy on every merge | **AWS CDK** → CloudFormation, GitHub Actions with OIDC (no stored keys) |
-| Non-AWS, on purpose | **Twilio** (calls to Indian mobiles without DLT), **OwnTracks** (background GPS with the screen locked), **Open-Meteo** (weather) |
+```mermaid
+flowchart TB
+    PWA["Saathi PWA or Twilio call webhook"] --> Gateway["Amazon API Gateway"]
+    Gateway --> Voice["AWS Lambda · Saathi and voice"]
+    Voice -->|Recorded Hindi| Transcribe["Amazon Transcribe"]
+    Transcribe -->|Transcript| Voice
+    Voice --> Agent["Strands Agents<br/>Reply generation and Cedar-authorized tools"]
+    Agent -->|Memory Book and question log| Data[("Amazon DynamoDB")]
+    Agent -->|Screen and ground answers| Guardrail["Amazon Bedrock Guardrails"]
+    Agent -->|Answer text| Voice
+    Voice -->|Synthesize in Hindi| Polly["Amazon Polly · Kajal"]
+    Polly -->|Audio cached by Lambda| S3[("Amazon S3 · private audio")]
+    S3 -->|Presigned audio playback| PWA
+```
 
-## Measured, not estimated
+### Weather, signal checks, and weekly reports
 
-TODO(G10): paste the table from [`docs/measured-latency.md`](docs/measured-latency.md) (generated by `scripts/measure_latency.py` from real requests, CloudWatch metrics and Step Functions history).
+```mermaid
+flowchart TB
+    Schedule["Amazon EventBridge Scheduler"] -->|Every minute| Signal["AWS Lambda · silent-phone check"]
+    Signal -->|Risk and incident state| Data[("Amazon DynamoDB")]
+    Signal -->|At a risk threshold| Events["Amazon EventBridge<br/>Raasta event bus"]
+    Schedule -->|Every 5 minutes| Weather["AWS Lambda · weather refresh"]
+    Weather <-->|Sunset, cold, and fog| Meteo["Open-Meteo"]
+    Weather -->|Weather context| Data
+    Weather -->|Pre-walk reminder| Push["Web Push"]
+    Schedule -->|Sunday 09:00 IST| Report["AWS Lambda · weekly report"]
+    Data -->|Questions and walk metrics| Report
+    Report -->|Optional summary| Bedrock["Amazon Bedrock"]
+    Report --> SES["Amazon SES · family email"]
+```
 
-| Path | p50 | p95 |
-|---|---|---|
-| GPS ping → risk budget updated | TODO | TODO |
-| Ask-Papa decision → watch rings | TODO | TODO |
-| Escalation → responder's phone rings | TODO | TODO |
-| Home ENTER → incident closed (includes the 60 s debounce) | TODO | TODO |
+The browser calls `/elder/location` for the rescue map. API Gateway validates the Cognito JWT and Lambda checks Cedar before querying Places or Routes. The browser draws the returned position and walking route over Amazon Location map tiles. The PWA submits questions to `/saathi/ask` or schedules a wrist call with `/saathi/callback`. Signed Twilio webhooks return through API Gateway so the same speech pipeline can answer on the call. [API contract](contracts/CONTRACT.md)
 
-## Tested
+## AWS services
 
-`cd backend && pytest -q`: 160 tests, including the risk table, all Cedar safety rules (schema-validated), the GPS-proof grep, workflow races, two responders competing for one token, flapping ENTER/EXIT and provider failures. CI runs them on every pull request.
+| AWS service | What Raasta uses it for |
+| --- | --- |
+| **AWS Amplify Hosting** | Serves the static Next.js export for the public simulator, Saathi PWA, and family and responder portals. |
+| **Amazon API Gateway** | Runs the HTTP API with Cognito JWT authorization on protected routes, browser CORS, and throttling for the API and simulator. |
+| **AWS Lambda** | Runs FastAPI and the geofence, escalation, weather, and reporting handlers on Python 3.12 and Arm64. |
+| **Amazon Cognito** | Signs in family members, family admins, neighbours, and guards. User-pool groups map to Cedar roles. |
+| **Amazon Location Service** | Tracks GPS with accuracy-based filtering, evaluates home and route geofences, resolves nearby place names, calculates walking routes, and serves map tiles. |
+| **Amazon EventBridge** | Receives Amazon Location geofence events on the default bus and application risk and incident events on the Raasta bus. |
+| **Amazon EventBridge Scheduler** | Checks for a silent phone every minute, refreshes weather every five minutes, and invokes the weekly report on Sundays at 09:00 IST. |
+| **AWS Step Functions** | Runs the escalation ladder with callback task tokens, per-stage timeouts, and outcomes for responders and confirmed home arrival. |
+| **Amazon DynamoDB** | Holds profiles, GPS pings, incidents, audit records, the Memory Book, push subscriptions, question history, and walk summaries. The table uses on-demand capacity, point-in-time recovery, TTL, and a secondary index. |
+| **Amazon S3** | Stores family-recorded greetings and speech audio in a private bucket. Presigned URLs support upload and playback. |
+| **Amazon Transcribe** | Converts recorded Hindi (`hi-IN`) from the PWA or the call into text using streaming transcription. |
+| **Amazon Polly** | Provides Hindi speech synthesis with the neural Kajal voice. Lambda caches reusable speech audio in S3. |
+| **Amazon Bedrock** | **Bedrock Guardrails** screens Saathi for medical advice and checks answer grounding and relevance. The weekly report can also request a short summary from Bedrock. Its Python-computed metrics can be emailed without a generated summary. |
+| **Amazon Simple Email Service (SES)** | Sends scheduled family emails with question patterns and evening walk metrics. |
+| **AWS Secrets Manager** | Stores device credentials, Twilio credentials, Web Push keys, and backend API credentials for Lambda. |
+| **Amazon CloudWatch** | Collects Lambda and workflow logs, exposes Lambda error alarms and a dashboard, and records voice latency metrics from Twilio ringing callbacks. |
+| **AWS X-Ray** | Traces Lambda invocations and Step Functions executions. |
+| **AWS Identity and Access Management (IAM)** | Provides execution roles and service permissions for the API's backend, schedules, and workflows. The GitHub Actions deployment workflow can assume an IAM role through OIDC. |
+| **AWS CloudFormation** | Provisions the backend stack from templates generated by **AWS CDK**. |
 
-## Honest limitations
+The stack also provisions an **Amazon SNS** topic for alerts. The current responder delivery code uses Twilio calls and Web Push. **Amazon Verified Permissions** is supported as a managed Cedar policy store, while the public deployment runs the same policies inside Lambda with `cedarpy`. **AWS Budgets** is an optional cost alert enabled by supplying a budget email at deployment. [CDK stack](infra/raasta_infra/stack.py) · [Public API health](https://54z9it4lal.execute-api.ap-south-1.amazonaws.com/health)
 
-- Not a medical device or an emergency service; 112 is always shown.
-- If Papa leaves his phone at home, Raasta thinks he is home.
-- Wrist calls need a Bluetooth-calling watch; other watches get text-only nudges.
-- Bedrock prompts may be processed outside India (global inference profile).
-- Raw GPS pings expire after 7 days. Evening Walk Metrics keep per-walk summaries, including stop locations rounded to three decimals, for 365 days. Papa agrees to tracking in a recorded consent step at setup.
-- The public simulator shares one demo elder, so two judges walking Papa at once see each other's walk.
+OwnTracks supplies background GPS, Open-Meteo supplies winter weather, Twilio handles calls and signed webhooks, and Web Push delivers alerts to subscribed devices. Strands Agents is the backend framework for Saathi's model and tools.
 
-## Run it locally
+## Run locally
+
+Use Node.js 20+ for the web app and Python 3.12 for the backend. The web app opens in browser demo mode when no API URL is configured.
 
 ```bash
-cd backend && python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt && cp .env.example .env
-pytest -q
-USE_MOCKS=true uvicorn raasta.api:app --reload --port 8002
+cd web
+npm ci
+npm run dev
 ```
 
-Deploy: merges to `main` deploy through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml); manual deploy with [`scripts/deploy.sh`](scripts/deploy.sh).
+Open [localhost:3000](http://localhost:3000) for the simulator and watch preview. To run the FastAPI mock endpoints and tests, start from the repository root in a separate terminal.
 
-## Repo map
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+USE_MOCKS=true python -m uvicorn raasta.api:app --reload --port 8002
+```
 
-| Path | What |
-|---|---|
-| [`backend/`](backend/) | FastAPI on Lambda: risk engine, GPS ingest, geofence handler, escalation, Saathi agent, voice, push |
-| [`policies/`](policies/) | Cedar schema + policies |
-| [`infra/`](infra/) | CDK stack + Step Functions definition |
-| [`web/`](web/) | Next.js family app, rescue map, Saathi PWA |
-| [`contracts/`](contracts/) | API contract + mocks |
-| [`docs/`](docs/) | Blueprint, gate board, measured latency |
+On Windows, use `python -m venv .venv` with Python 3.12 and activate it with `.\.venv\Scripts\Activate.ps1`. Set `$env:USE_MOCKS = "true"` before running `python -m uvicorn raasta.api:app --reload --port 8002`. For the web app to use the local API, set `NEXT_PUBLIC_USE_MOCKS=false` and `NEXT_PUBLIC_API_URL=http://localhost:8002` in `web/.env.local`. [Web setup](web/README.md) · [Windows AWS deployment](docs/AWS_POWERSHELL.md) · [Deployment workflow](.github/workflows/deploy.yml)
+
+## Validation and operating limits
+
+- CI covers risk thresholds, Cedar permissions, GPS-confirmed closure, competing responder actions, and voice and report fallbacks. It also synthesizes the infrastructure stack and builds the web app. [Backend tests](backend/tests/) · [CI workflow](.github/workflows/ci.yml)
+- The phone is the GPS source, so a phone left at home cannot track its owner. Wrist calls require a compatible Bluetooth-calling watch paired to a nearby phone. Web Push requires a device subscription.
+- DynamoDB raw GPS rows have a seven-day TTL. Per-walk summaries, including rounded stop coordinates, have a 365-day TTL.
+- The rescue screen displays **112** for emergencies. Raasta is a caregiver aid. Its reports describe observations for a conversation with a clinician.
 
 ## Team
 
-Rohan · Subhash · Chaithanya · Sinchana. Built with Claude Code.
+Rohan · Subhash · Chaithanya · Sinchana
