@@ -241,6 +241,13 @@ def _romanize(text: str) -> str:
     return out[:300]
 
 
+def roman_question(question: str) -> str:
+    """What the model and the Guardrail should see: Roman script when Claude answers a question heard in Devanagari."""
+    if _provider() == "anthropic" and _DEVANAGARI.search(question):
+        return _romanize(question)
+    return question
+
+
 def _chat_model():
     return _anthropic_model() if _provider() == "anthropic" else _bedrock_model()
 
@@ -360,20 +367,20 @@ def ask(
     channel: str = "PWA",
     *,
     model=None,
+    spoken: str | None = None,
     directions: Callable[[str], str | None] | None = walking.home_text,
 ) -> dict:
     """Answer one question.
 
     Returns {"answer_text", "grounded_fact_id", "repeat_count_today", "grounded"}, or {"error": "llm_unavailable", "reason"} if the model
     fails. DynamoDB, Cedar and directions failures raise. `directions(elder_id)` returns Hinglish walking
-    directions, or None when there are none.
+    directions, or None when there are none. `spoken` is roman_question(question) if the caller already has it.
     """
     q = _Question(elder_id, directions)
     answer, source, llm_error = UNKNOWN, None, None
-    spoken = question   # what the model and the Guardrail see; `question` (as heard) is what gets logged
     try:
-        if _provider() == "anthropic" and _DEVANAGARI.search(question):
-            spoken = _romanize(question)
+        # The model and the Guardrail see `spoken`; `question` (as heard) is what gets logged.
+        spoken = spoken or roman_question(question)
         if model is None and _provider() == "anthropic" and _input_blocked(spoken):
             raise _Screened
         agent = Agent(

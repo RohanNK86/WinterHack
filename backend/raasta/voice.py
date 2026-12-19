@@ -10,9 +10,11 @@ and answering are separate requests. Nothing said on a call ever closes an incid
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -35,13 +37,15 @@ _ROLES = {"daughter": "Family", "son": "Family", "neighbour": "Neighbour", "guar
 _METRICS = {"ask-papa": "AskPapaToRingSeconds", "responder": "EscalationToResponderRingSeconds"}
 _RING_S = 25          # stop before voicemail, and inside the 45 s demo stage
 _SAATHI_TURNS = 2
-_LISTEN_LIMIT_S = 11
-_ANSWER_LIMIT_S = 11
+_LISTEN_LIMIT_S = 9
+_ROMANIZE_LIMIT_S = 4
+_ANSWER_LIMIT_S = 12.5   # leaves time for Polly inside Twilio's 15 s
 
 HELLO = "Namaste Papa, main Saathi hoon. Beep ke baad boliye."
 MORE = "Aur kuch poochna hai, Papa? Beep ke baad boliye."
 BYE = "Theek hai Papa. Apna khayal rakhiye."
 THINKING = "Ek second, Papa."
+LOOKING = "Haan Papa, main dekh raha hoon."
 NOT_HEARD = "Papa, awaaz saaf nahi aayi. Phir se boliye."
 NO_ANSWER = "Papa, abhi jawab nahi mil raha. Thodi der mein phir poochiye."
 TELL_US = "Papa, aap theek hain? Beep ke baad boliye."
@@ -170,10 +174,10 @@ def _within(seconds: float, fn: Callable, *args):
         pool.shutdown(wait=False)
 
 
-def _hear(form: dict) -> str:
+def _hear(recording_url: str) -> str:
     """What he said, or "" if it could not be understood."""
     try:
-        return _within(_LISTEN_LIMIT_S, lambda: speech.transcribe(_recording(form["RecordingUrl"])))
+        return _within(_LISTEN_LIMIT_S, lambda: speech.transcribe(_recording(recording_url)))
     except Exception:
         log.exception("Could not hear the recording")
         return ""
@@ -193,13 +197,23 @@ def _recording(url: str) -> bytes:
     return reply.content
 
 
+def _pack(text: str) -> str:
+    """Words for a webhook URL. Twilio signs the exact URL and API Gateway may re-encode spaces or Hindi letters,
+    which would break the signature, so only letters, digits, - and _ are used."""
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def _unpack(packed: str) -> str:
+    return base64.urlsafe_b64decode(packed + "=" * (-len(packed) % 4)).decode()
+
+
 def _ask_papa(query: dict, form: dict) -> VoiceResponse:
     from raasta.agent import saathi
 
     elder, incident = query["elder"], query.get("incident")
     response = VoiceResponse()
     if query.get("step") == "reply":
-        words = _hear(form)
+        words = _hear(form["RecordingUrl"])
         if incident:   # logged, never treated as proof that he is safe
             store.append_timeline(elder, incident, "PAPA_REPLIED", words or "(not understood)")
         _say(response, HEARD)
@@ -216,18 +230,30 @@ def _ask_papa(query: dict, form: dict) -> VoiceResponse:
 
 
 def _saathi(query: dict, form: dict) -> VoiceResponse:
+    """Greeting -> record -> heard (reply at once) -> words (Transcribe) -> answer (Saathi) -> record again.
+
+    Each step is its own request with its own 15 s, and Papa hears something before every slow one.
+    """
     elder, step, turn = query["elder"], query.get("step"), int(query.get("turn", 1))
     response = VoiceResponse()
     if step == "heard":
-        words = _hear(form)
+        _say(response, THINKING)
+        recording = form["RecordingUrl"].rsplit("/", 1)[-1]
+        response.redirect(webhook("saathi", elder=elder, step="words", turn=turn, rec=recording), method="POST")
+        return response
+    if step == "words":
+        words = _hear(_recording_url(query["rec"]))[:200]
         if words:
-            _say(response, THINKING)
-            response.redirect(webhook("saathi", elder=elder, step="answer", turn=turn, q=words[:200]), method="POST")
+            _say(response, LOOKING)
+            response.redirect(
+                webhook("saathi", elder=elder, step="answer", turn=turn, q=_pack(words), s=_pack(_roman(words))),
+                method="POST",
+            )
             return response
     if step:   # he has used this turn, whether or not we understood him
         turn += 1
         if step == "answer":
-            _say(response, _answer(elder, query["q"]))
+            _say(response, _answer(elder, _unpack(query["q"]), _unpack(query.get("s", ""))))
         if turn > _SAATHI_TURNS:
             _say(response, BYE)
             return response
@@ -239,13 +265,32 @@ def _saathi(query: dict, form: dict) -> VoiceResponse:
     return response
 
 
-def _answer(elder: str, question: str) -> str:
+def _recording_url(sid: str) -> str:
+    if not re.fullmatch(r"RE\w+", sid):
+        raise ValueError("Unexpected recording id")
+    return f"https://api.twilio.com/2010-04-01/Accounts/{_secret()['twilio_account_sid']}/Recordings/{sid}"
+
+
+def _roman(words: str) -> str:
+    """Roman spelling of what he said, done here so the answer step has its full time. "" lets ask() do it."""
+    try:
+        from raasta.agent import saathi
+
+        return _within(_ROMANIZE_LIMIT_S, saathi.roman_question, words)
+    except Exception:
+        log.exception("Could not romanize the question yet")
+        return ""
+
+
+def _answer(elder: str, question: str, spoken: str) -> str:
     from raasta.agent import saathi
 
+    started = time.monotonic()
     try:
-        result = _within(_ANSWER_LIMIT_S, saathi.ask, elder, question, "CALL")
+        result = _within(_ANSWER_LIMIT_S, lambda: saathi.ask(elder, question, "CALL", spoken=spoken or None))
+        log.info("Saathi answered a call in %.1f s", time.monotonic() - started)
     except Exception:
-        log.exception("Saathi failed on a call")
+        log.exception("Saathi failed on a call after %.1f s", time.monotonic() - started)
         return NO_ANSWER
     return result.get("answer_text", NO_ANSWER)
 

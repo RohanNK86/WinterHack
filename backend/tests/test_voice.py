@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import re
 import time
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
@@ -214,30 +215,60 @@ def test_saathi_conversation_is_two_questions_long(world, monkeypatch):
     monkeypatch.setattr(saathi, "ask", ask)
     monkeypatch.setattr(voice, "_recording", lambda url: b"wav")
     monkeypatch.setattr(speech, "transcribe", lambda wav: "प्रिया कब आएगी?")
+    monkeypatch.setattr(saathi, "roman_question", lambda text: "Priya kab aayegi?")
     url = f"{BASE}/twilio/voice/saathi?elder=papa"
     for _ in range(voice._SAATHI_TURNS):
         root = twiml(twilio_posts(url))
         heard = twiml(twilio_posts(root.find("Record").get("action"), RECORDING))
-        assert tags(heard) == ["Play", "Redirect"]   # answers in a second request, inside Twilio's time limit
-        url = heard.find("Redirect").text
+        assert tags(heard) == ["Play", "Redirect"]   # Papa hears a reply before any slow work starts
+        words = twiml(twilio_posts(heard.find("Redirect").text))
+        assert tags(words) == ["Play", "Redirect"]   # answers in its own request, inside Twilio's time limit
+        url = words.find("Redirect").text
     end = twiml(twilio_posts(url))
     assert tags(end) == ["Play", "Play"]   # the answer, then goodbye; no third recording
     assert voice.BYE in said(world)
-    ask.assert_called_with("papa", "प्रिया कब आएगी?", "CALL")
+    ask.assert_called_with("papa", "प्रिया कब आएगी?", "CALL", spoken="Priya kab aayegi?")
     assert ask.call_count == 2
 
 
+def test_papas_words_survive_a_gateway_that_re_encodes_the_url(world, monkeypatch):
+    """Spaces and Hindi letters in a signed URL can be re-encoded on the way in, which would drop the call."""
+    monkeypatch.setattr(voice, "_recording", lambda url: b"wav")
+    monkeypatch.setattr(speech, "transcribe", lambda wav: "प्रिया कब आएगी? " * 30)
+    monkeypatch.setattr(saathi, "roman_question", lambda text: "Priya kab aayegi?")
+    root = twiml(twilio_posts(f"{BASE}/twilio/voice/saathi?elder=papa&step=words&turn=1&rec=RE1"))
+    url = root.find("Redirect").text
+    assert re.fullmatch(r"[\w=&-]+", urlparse(url).query, re.ASCII) and len(url) < 2000
+    ask = Mock(return_value={"answer_text": "Papa, Priya 10 baje aayegi."})
+    monkeypatch.setattr(saathi, "ask", ask)
+    twiml(twilio_posts(url))
+    assert ask.call_args.args[1] == ("प्रिया कब आएगी? " * 30)[:200]
+
+
+def test_question_is_still_answered_if_romanizing_fails_first(world, monkeypatch):
+    monkeypatch.setattr(voice, "_recording", lambda url: b"wav")
+    monkeypatch.setattr(speech, "transcribe", lambda wav: "प्रिया कब आएगी?")
+    monkeypatch.setattr(saathi, "roman_question", Mock(side_effect=RuntimeError))
+    ask = Mock(return_value={"answer_text": "Papa, Priya 10 baje aayegi."})
+    monkeypatch.setattr(saathi, "ask", ask)
+    root = twiml(twilio_posts(f"{BASE}/twilio/voice/saathi?elder=papa&step=words&turn=1&rec=RE1"))
+    twiml(twilio_posts(root.find("Redirect").text))
+    ask.assert_called_once_with("papa", "प्रिया कब आएगी?", "CALL", spoken=None)
+
+
 def test_unheard_question_is_asked_again_then_ends(world, monkeypatch):
-    monkeypatch.setattr(voice, "_recording", Mock(side_effect=RuntimeError))
-    url = f"{BASE}/twilio/voice/saathi?elder=papa&step=heard&turn="
-    assert twiml(twilio_posts(url + "1", RECORDING)).find("Record") is not None
+    recording = Mock(side_effect=RuntimeError)
+    monkeypatch.setattr(voice, "_recording", recording)
+    url = f"{BASE}/twilio/voice/saathi?elder=papa&step=words&rec=RE1&turn="
+    assert twiml(twilio_posts(url + "1")).find("Record") is not None
+    recording.assert_called_once_with("https://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1")
     assert said(world)[0] == voice.NOT_HEARD
-    assert twiml(twilio_posts(url + "2", RECORDING)).find("Record") is None
+    assert twiml(twilio_posts(url + "2")).find("Record") is None
 
 
 @pytest.mark.parametrize("failure", ["error", "slow", "crash"])
 def test_saathi_failure_on_a_call_is_admitted_in_time(world, monkeypatch, failure):
-    def ask(*args):
+    def ask(*args, **kwargs):
         if failure == "slow":
             time.sleep(1)
         if failure == "crash":
@@ -246,7 +277,7 @@ def test_saathi_failure_on_a_call_is_admitted_in_time(world, monkeypatch, failur
 
     monkeypatch.setattr(saathi, "ask", ask)
     monkeypatch.setattr(voice, "_ANSWER_LIMIT_S", 0.2)
-    twiml(twilio_posts(f"{BASE}/twilio/voice/saathi?elder=papa&step=answer&turn=1&q=hi"))
+    twiml(twilio_posts(f"{BASE}/twilio/voice/saathi?elder=papa&step=answer&turn=1&q=aGk"))
     assert said(world)[0] == voice.NO_ANSWER
 
 
