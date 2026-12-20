@@ -282,7 +282,8 @@ def test_anthropic_model_reads_its_key_from_the_runtime_secret(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_MODEL_ID", "claude-test")
     monkeypatch.setattr(sim, "runtime_secret", lambda: {"anthropic_api_key": "sk-ant-test"})
     config = saathi._anthropic_model().get_config()
-    assert (config["model_id"], config["max_tokens"]) == ("claude-test", 400)
+    assert (config["model_id"], config["max_tokens"]) == ("claude-test", 800)
+    assert config["params"] == {"thinking": {"type": "disabled"}}
     monkeypatch.setattr(sim, "runtime_secret", lambda: {})
     with pytest.raises(RuntimeError, match="anthropic_api_key"):
         saathi._anthropic_model()

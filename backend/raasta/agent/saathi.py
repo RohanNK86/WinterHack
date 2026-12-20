@@ -216,7 +216,9 @@ def _anthropic_model():
     return AnthropicModel(
         client_args={"api_key": key, "timeout": 8.0, "max_retries": 0},  # the Lambda cannot outlive a retry
         model_id=os.environ.get("ANTHROPIC_MODEL_ID", "claude-haiku-5-5"),
-        max_tokens=400,
+        max_tokens=800,
+        # Haiku 5.5 "thinks" by default and spends the whole token budget before it writes a word.
+        params={"thinking": {"type": "disabled"}},
     )
 
 
