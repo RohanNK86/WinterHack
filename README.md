@@ -51,9 +51,7 @@ Every walk starts with a **Winter Risk Budget** of 100. Going off route, running
 
 ## Architecture
 
-The full system on one page. The sections below break it into the walking and escalation flow, Saathi's Hindi voice, and the scheduled jobs. [Editable source](docs/architecture.svg)
-
-![Raasta architecture diagram](docs/architecture.png)
+The diagram at the top shows the full system on one page. The sections below break it into the walking and escalation flow, Saathi's Hindi voice, and the scheduled jobs. [Editable source](docs/architecture.svg)
 
 ### Walking, escalation, and rescue
 
