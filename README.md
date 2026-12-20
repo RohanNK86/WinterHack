@@ -1,29 +1,54 @@
-# Raasta
+<div align="center">
+
+# 🧣 Raasta
+
+### *A little closer to home.*
 
 **A winter walk-home companion for a parent living with early dementia.**
 
-Winter Hacks 2026 · WeMakeDevs × AWS Builder Center · Built on AWS in Mumbai (`ap-south-1`)
+![Winter Hacks 2026](https://img.shields.io/badge/Winter%20Hacks-2026-c2562e?style=for-the-badge)
+![Built on AWS](https://img.shields.io/badge/Built%20on-AWS%20Mumbai-ff9900?style=for-the-badge&logo=amazonaws&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab?style=for-the-badge&logo=python&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-265%20passing-2e7d32?style=for-the-badge)
 
-[Try the live demo](https://raasta-web.amplify.app/#try-raasta) · [Try the watch preview](https://raasta-web.amplify.app/#on-his-wrist) · [Architecture](#architecture) · [AWS services](#aws-services)
+**[🌐 Live demo](https://raasta-web.amplify.app/#try-raasta)** · **[⌚ Watch preview](https://raasta-web.amplify.app/#on-his-wrist)** · **[🏗️ Architecture](#architecture)** · **[☁️ AWS services](#aws-services)** · **[🧪 Run locally](#run-locally)**
 
-![Raasta on AWS: from phone GPS to a verified return home](docs/architecture.png)
+*Winter Hacks 2026 · WeMakeDevs × AWS Builder Center*
 
-> **The model chooses words. Code decides actions.** Risk, paging, location access and closing an incident are plain code and Cedar policies, never a model's output.
+</div>
+
+---
+
+> 💡 **The model chooses words. Code decides actions.** Risk, paging, location access and closing an incident are plain code and Cedar policies, never a model's output.
+
+## ✨ At a glance
 
 | | |
 | --- | --- |
-| **Who it is for** | Families of a parent with early dementia who walks alone in the evening. |
-| **What it does** | Watches for a wrong turn as dusk, cold and fog close in, then calls Papa and the people he knows, in order. |
-| **What it needs** | The phone in his pocket and a Bluetooth-calling watch. No new habit. |
-| **Where it runs** | AWS Mumbai (`ap-south-1`), deployed as code with AWS CDK. |
+| 👴 **Who it is for** | Families of a parent with early dementia who walks alone in the evening. |
+| 🌫️ **The problem** | Dusk, cold and fog turn one wrong turn into a long time out in the cold. |
+| 🛡️ **What it does** | Watches for a wrong turn as winter closes in, then calls Papa and the people he knows, in order. |
+| 📱 **What it needs** | The phone in his pocket and a Bluetooth-calling watch. No new habit. |
+| 🔒 **Privacy first** | Nobody sees his location on an ordinary walk. The map opens only when an alert reaches you. |
+| 🗣️ **Hindi companion** | Saathi answers Papa's questions by voice, only from facts his family wrote. |
+| ☁️ **Where it runs** | AWS Mumbai (`ap-south-1`), deployed as code with AWS CDK. |
 
-## The winter problem
+## 🚀 Highlights
+
+- 📉 **Winter Risk Budget:** off-route, overdue or silent walks drain a score, and dusk, cold and fog multiply the drain up to 3×.
+- 🪜 **Escalation ladder:** Papa, then daughter, neighbour, guard, and everyone, run by AWS Step Functions with timeouts at each stage.
+- ✅ **Only GPS closes an alert:** "Haan, theek hoon" is logged but never trusted. Home must be confirmed by GPS twice, a minute apart.
+- 🧾 **Every decision is audited:** Cedar policies decide who sees location, and each decision is written to DynamoDB.
+- 🩺 **A pattern for his doctor:** repeated questions around sunset and evening-walk metrics, reported weekly. Not a diagnosis.
+
+## ❄️ The winter problem
 
 Papa takes the same evening walk every day. In winter, the sun can set while he is still out. Fog hides familiar landmarks, and a wrong turn leaves him out in the cold for longer. His family needs to know when to step in while giving him the privacy to take an ordinary walk on his own.
 
 Raasta uses the phone in Papa's pocket for background GPS and a Bluetooth-calling watch for Hindi nudges and calls. On a routine walk, it stays quiet. If he strays, runs late, or loses phone signal, winter conditions make it reach out sooner. If Papa still needs help, Raasta contacts the people he knows in order and gives notified responders a walking route to help him get home.
 
-## Try the live demo
+## 🎬 Try the live demo
 
 1. Open the demo and choose **Normal evening walk**. Watch Papa stay on his route and the risk budget stay at 100. [Open Walk Papa](https://raasta-web.amplify.app/#try-raasta)
 2. Run **Lost at dusk**. Watch the budget fall and the timeline change as Papa leaves the usual corridor. The scripted evening starts at 7 °C with 300 metres of visibility and a 5:20 PM sunset. The winter panel shows Papa's pre-walk reminder and uses live weather when available.
@@ -31,7 +56,7 @@ Raasta uses the phone in Papa's pocket for background GPS and a Bluetooth-callin
 
 The signed-in family portal adds the Memory Book, a rescue map and incident timeline, authorization audits, and reports a family can share with a doctor. [Open the family portal](https://raasta-web.amplify.app/login/)
 
-## How Raasta decides when to help
+## 🧭 How Raasta decides when to help
 
 Every walk starts with a **Winter Risk Budget** of 100. Going off route, running more than 10 minutes past the usual walk time, or going five minutes without a GPS fix while out drains the budget. Dusk, cold, and fog multiply that drain by up to **3×**. A routine, on-time walk with a working signal keeps its full budget even in the worst weather. [Risk engine](backend/raasta/risk.py)
 
@@ -49,11 +74,13 @@ Every walk starts with a **Winter Risk Budget** of 100. Going off route, running
 - **Saathi answers within defined limits.** The Hindi companion uses facts from the family's Memory Book, the current time, and directions generated by application code. Cedar limits its tools, Bedrock Guardrails checks answers, and Saathi defers to family when the source cannot support an answer. The agent cannot retrieve raw live location, page responders, or close incidents. [Saathi agent](backend/raasta/agent/saathi.py)
 - **Families can see patterns over time.** The doctor view shows repeated questions relative to sunset and evening walk metrics including loop time, stops after dark, distance from home, and GPS trace patterns. A scheduled email gives the family the same weekly evidence to discuss with a doctor. [Doctor view](web/app/doctor/page.tsx) · [Weekly report](backend/raasta/handlers/weekly_report.py)
 
-## Architecture
+<a id="architecture"></a>
+
+## 🏗️ Architecture
 
 The full system on one page. The sections below break it into the walking and escalation flow, Saathi's Hindi voice, and the scheduled jobs. [Editable source](docs/architecture.svg)
 
-![Raasta architecture diagram](docs/architecture.png)
+![Raasta on AWS: from phone GPS to a verified return home](docs/architecture.png)
 
 ### Walking, escalation, and rescue
 
@@ -127,7 +154,9 @@ flowchart TB
 
 The browser calls `/elder/location` for the rescue map. API Gateway validates the Cognito JWT and Lambda checks Cedar before querying Places or Routes. The browser draws the returned position and walking route over Amazon Location map tiles. The PWA submits questions to `/saathi/ask` or schedules a wrist call with `/saathi/callback`. Signed Twilio webhooks return through API Gateway so the same speech pipeline can answer on the call. [API contract](contracts/CONTRACT.md)
 
-## AWS services
+<a id="aws-services"></a>
+
+## ☁️ AWS services
 
 | AWS service | What Raasta uses it for |
 | --- | --- |
@@ -155,7 +184,9 @@ The stack also provisions an **Amazon SNS** topic for alerts. The current respon
 
 OwnTracks supplies background GPS, Open-Meteo supplies winter weather, Twilio handles calls and signed webhooks, and Web Push delivers alerts to subscribed devices. Strands Agents is the backend framework for Saathi's model and tools, and Claude (Anthropic API) writes its replies.
 
-## Run locally
+<a id="run-locally"></a>
+
+## 🧪 Run locally
 
 Use Node.js 20+ for the web app and Python 3.12 for the backend. The web app opens in browser demo mode when no API URL is configured.
 
@@ -178,13 +209,13 @@ USE_MOCKS=true python -m uvicorn raasta.api:app --reload --port 8002
 
 On Windows, use `python -m venv .venv` with Python 3.12 and activate it with `.\.venv\Scripts\Activate.ps1`. Set `$env:USE_MOCKS = "true"` before running `python -m uvicorn raasta.api:app --reload --port 8002`. For the web app to use the local API, set `NEXT_PUBLIC_USE_MOCKS=false` and `NEXT_PUBLIC_API_URL=http://localhost:8002` in `web/.env.local`. [Web setup](web/README.md) · [Windows AWS deployment](docs/AWS_POWERSHELL.md) · [Deployment workflow](.github/workflows/deploy.yml)
 
-## Validation and operating limits
+## ✅ Validation and operating limits
 
 - CI covers risk thresholds, Cedar permissions, GPS-confirmed closure, competing responder actions, and voice and report fallbacks. It also synthesizes the infrastructure stack and builds the web app. [Backend tests](backend/tests/) · [CI workflow](.github/workflows/ci.yml)
 - The phone is the GPS source, so a phone left at home cannot track its owner. Wrist calls require a compatible Bluetooth-calling watch paired to a nearby phone. Web Push requires a device subscription.
 - DynamoDB raw GPS rows have a seven-day TTL. Per-walk summaries, including rounded stop coordinates, have a 365-day TTL.
 - The rescue screen displays **112** for emergencies. Raasta is a caregiver aid. Its reports describe observations for a conversation with a clinician.
 
-## Team
+## 👥 Team
 
 Rohan · Subhash · Chaithanya · Sinchana
