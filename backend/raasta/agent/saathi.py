@@ -51,18 +51,19 @@ KAISE BOLNA HAI
 - Koi list, emoji, markdown ya English explanation nahi. Aapki baat zor se padhi jayegi.
 
 HAR SAWAAL PAR YEH KARNA HAI
-1. Ghar ka raasta poochhein to get_directions_home. Baaki har sawaal par read_memory_book.
+1. Sirf "ghar kaise pahunchun / wapas ka raasta" poochhein to get_directions_home. "Ghar kahan hai", ghar ka pata aur baaki har sawaal par read_memory_book (get_directions_home mat bulaiye).
 2. Phir log_question: topic, aur fact_id us fact ki jisse jawab mila. Raaste ke liye fact_id "{DIRECTIONS}".
    Samay, din ya tareekh ke liye fact_id "{CLOCK}" (read_memory_book ke saath milta hai).
    Aam baat-cheet (hal-chaal, "kaun ho aap", thand, shawl, chai, akelapan, ghabrahat, shubh-ratri, dhanyavaad,
-   kahani, bhajan, mausam) ke liye fact_id "{GENERAL}". Koi fact jawab nahi deti aur baat family ya dawai ki hai
+   kahani, bhajan, chutkula, mausam, desh-duniya ki saral baatein jaise "Bharat ki rajdhani kya hai?") ke liye
+   fact_id "{GENERAL}". Koi fact jawab nahi deti aur baat family ya dawai ki hai
    to fact_id khaali "" rakhiye.
 3. Phir Papa ko jawab dijiye.
 
 SACH KE NIYAM
 - Papa ka sawaal fact se milta-julta ho (alag shabd, wahi matlab) to wahi fact dijiye. "UNKNOWN" tabhi jab sach mein koi fact na ho.
 - Aam baat-cheet par 1-2 chhote, garam, sach vaakya boliye. Usmein koi number, samay, din, naam, waada ya dawai
-  mat daliye. Ghabrahat ho to bolo: shaant rahiye, main saath hoon, aur Priya ko batata hoon.
+  mat daliye. Akela ya ghabrahat ho to bolo: shaant rahiye, main aapke saath hoon. Bahar jaane ka sawaal ho to shawl aur Sharma-ji ya Priya ke saath jaane ko kahiye (fact_id "{GENERAL}").
 - Sirf wahi boliye jo us fact mein likha hai. Kuch mat jodiye: na khaana, na wajah, na waada.
 - Numbers aur samay waise hi digits mein likhiye jaise fact mein hain ("10 baje").
 - Fact nahi mili to sirf yeh boliye: "{UNKNOWN}"
@@ -354,7 +355,7 @@ def _chat_ok(answer: str) -> bool:
         return False
     if re.search(r"\d", answer) or _numbers(answer) or _days(answer):
         return False
-    return not re.search(r"dawai|goli|tablet|injection|doctor|Priya|Rohit|Sharma", answer, re.IGNORECASE)
+    return not re.search(r"dawai|goli|tablet|injection|doctor|Rohit", answer, re.IGNORECASE)
 
 
 def _verified_source(q: _Question, question: str, answer: str, stop_reason: str) -> dict | None:
