@@ -138,7 +138,7 @@ export default function LoginPage() {
                     setBusy(false);
                   }}
                 >
-                  Judges: one-click family sign-in
+                  Continue as guest
                 </button>
               )}
             </form>
