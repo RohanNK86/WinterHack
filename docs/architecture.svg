@@ -75,7 +75,7 @@
   <text x="460" y="396" class="k">deterministic: no model decides</text>
 
   <rect class="safe" x="440" y="440" width="300" height="118" rx="16"/>
-  <text x="460" y="470" class="t">Verified Permissions · Cedar</text>
+  <text x="460" y="470" class="t">Cedar policies (in Lambda)</text>
   <text x="460" y="493" class="s">12 policies: no location at home,</text>
   <text x="460" y="514" class="s">map only once the ladder reaches you,</text>
   <text x="460" y="535" class="s">only GPS home closes · every call audited</text>
@@ -114,8 +114,8 @@
   <text x="820" y="528" class="k">"haan theek hoon" is logged, never an outcome</text>
 
   <rect class="aws" x="800" y="576" width="420" height="120" rx="16"/>
-  <text x="820" y="606" class="t">Saathi: Strands agent on Bedrock</text>
-  <text x="820" y="629" class="s">Nova 2 Lite + Guardrail (contextual grounding)</text>
+  <text x="820" y="606" class="t">Saathi: Strands agent · Claude</text>
+  <text x="820" y="629" class="s">Bedrock Guardrails (grounding + medical)</text>
   <text x="820" y="650" class="s">answers only from the family's Memory Book</text>
   <text x="820" y="671" class="s">Transcribe hi-IN in · Polly Kajal (Hindi) out</text>
 

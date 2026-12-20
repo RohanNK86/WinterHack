@@ -6,6 +6,17 @@ Winter Hacks 2026 · WeMakeDevs × AWS Builder Center · Built on AWS in Mumbai 
 
 [Try the live demo](https://raasta-web.amplify.app/#try-raasta) · [Try the watch preview](https://raasta-web.amplify.app/#on-his-wrist) · [Architecture](#architecture) · [AWS services](#aws-services)
 
+![Raasta on AWS: from phone GPS to a verified return home](docs/architecture.png)
+
+> **The model chooses words. Code decides actions.** Risk, paging, location access and closing an incident are plain code and Cedar policies, never a model's output.
+
+| | |
+| --- | --- |
+| **Who it is for** | Families of a parent with early dementia who walks alone in the evening. |
+| **What it does** | Watches for a wrong turn as dusk, cold and fog close in, then calls Papa and the people he knows, in order. |
+| **What it needs** | The phone in his pocket and a Bluetooth-calling watch. No new habit. |
+| **Where it runs** | AWS Mumbai (`ap-south-1`), deployed as code with AWS CDK. |
+
 ## The winter problem
 
 Papa takes the same evening walk every day. In winter, the sun can set while he is still out. Fog hides familiar landmarks, and a wrong turn leaves him out in the cold for longer. His family needs to know when to step in while giving him the privacy to take an ordinary walk on his own.
@@ -39,6 +50,10 @@ Every walk starts with a **Winter Risk Budget** of 100. Going off route, running
 - **Families can see patterns over time.** The doctor view shows repeated questions relative to sunset and evening walk metrics including loop time, stops after dark, distance from home, and GPS trace patterns. A scheduled email gives the family the same weekly evidence to discuss with a doctor. [Doctor view](web/app/doctor/page.tsx) · [Weekly report](backend/raasta/handlers/weekly_report.py)
 
 ## Architecture
+
+The full system on one page. The sections below break it into the walking and escalation flow, Saathi's Hindi voice, and the scheduled jobs. [Editable source](docs/architecture.svg)
+
+![Raasta architecture diagram](docs/architecture.png)
 
 ### Walking, escalation, and rescue
 
@@ -128,7 +143,7 @@ The browser calls `/elder/location` for the rescue map. API Gateway validates th
 | **Amazon S3** | Stores family-recorded greetings and speech audio in a private bucket. Presigned URLs support upload and playback. |
 | **Amazon Transcribe** | Converts recorded Hindi (`hi-IN`) from the PWA or the call into text using streaming transcription. |
 | **Amazon Polly** | Provides Hindi speech synthesis with the neural Kajal voice. Lambda caches reusable speech audio in S3. |
-| **Amazon Bedrock** | **Bedrock Guardrails** screens Saathi for medical advice and checks answer grounding and relevance. The weekly report can also request a short summary from Bedrock. Its Python-computed metrics can be emailed without a generated summary. |
+| **Amazon Bedrock** | **Bedrock Guardrails** screens Saathi for medical advice and checks answer grounding and relevance. Saathi's replies are written by Claude through the Anthropic API, because Bedrock model invocation is not available on this account. The weekly report can also request a short summary from Bedrock. Its Python-computed metrics can be emailed without a generated summary. |
 | **Amazon Simple Email Service (SES)** | Sends scheduled family emails with question patterns and evening walk metrics. |
 | **AWS Secrets Manager** | Stores device credentials, Twilio credentials, Web Push keys, and backend API credentials for Lambda. |
 | **Amazon CloudWatch** | Collects Lambda and workflow logs, exposes Lambda error alarms and a dashboard, and records voice latency metrics from Twilio ringing callbacks. |
@@ -138,7 +153,7 @@ The browser calls `/elder/location` for the rescue map. API Gateway validates th
 
 The stack also provisions an **Amazon SNS** topic for alerts. The current responder delivery code uses Twilio calls and Web Push. **Amazon Verified Permissions** is supported as a managed Cedar policy store, while the public deployment runs the same policies inside Lambda with `cedarpy`. **AWS Budgets** is an optional cost alert enabled by supplying a budget email at deployment. [CDK stack](infra/raasta_infra/stack.py) · [Public API health](https://54z9it4lal.execute-api.ap-south-1.amazonaws.com/health)
 
-OwnTracks supplies background GPS, Open-Meteo supplies winter weather, Twilio handles calls and signed webhooks, and Web Push delivers alerts to subscribed devices. Strands Agents is the backend framework for Saathi's model and tools.
+OwnTracks supplies background GPS, Open-Meteo supplies winter weather, Twilio handles calls and signed webhooks, and Web Push delivers alerts to subscribed devices. Strands Agents is the backend framework for Saathi's model and tools, and Claude (Anthropic API) writes its replies.
 
 ## Run locally
 
