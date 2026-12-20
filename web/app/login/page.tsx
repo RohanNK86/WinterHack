@@ -20,6 +20,11 @@ function nextPath() {
   return n && n.startsWith("/") && !n.startsWith("//") ? n : "/home/";
 }
 
+// Optional one-click sign-in for judges. Both values ship to the browser, so use a throwaway password and
+// change it after judging. Unset = no button.
+const JUDGE_USER = process.env.NEXT_PUBLIC_JUDGE_USERNAME ?? "";
+const JUDGE_PASSWORD = process.env.NEXT_PUBLIC_JUDGE_PASSWORD ?? "";
+
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
@@ -121,6 +126,21 @@ export default function LoginPage() {
               <button className="btn btn-primary w-full" disabled={busy}>
                 {busy ? "Signing in…" : "Sign in"}
               </button>
+              {JUDGE_USER && JUDGE_PASSWORD && !needNew && (
+                <button
+                  type="button"
+                  className="btn w-full"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    await finish(await signIn(JUDGE_USER, JUDGE_PASSWORD));
+                    setBusy(false);
+                  }}
+                >
+                  Judges: one-click family sign-in
+                </button>
+              )}
             </form>
           ) : (
             <div className="mt-6 space-y-3">
