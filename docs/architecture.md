@@ -20,8 +20,8 @@ How to read it (the same story as the video, 2:10–2:40):
    plain code: it drains only when he is off route, overdue or silent, faster at dusk, in cold or in fog.
 3. At budget 20 the Lambda puts `ASK_PAPA` on **EventBridge**, which starts the **Step Functions** ladder: Papa's watch, then
    Priya, Sharma-ji, the guard, everyone. Calls go out through **Twilio**, alerts through **Web Push**.
-4. Every location read, close, page and Saathi tool call is decided by **Cedar in Verified Permissions** and written to the
+4. Every location read, close, page and Saathi tool call is decided by **Cedar policies inside Lambda** and written to the
    audit table. Nobody sees him at home; each responder sees the map only once the ladder reaches them.
 5. Only a **GPS-confirmed home ENTER** (two fixes 60 s apart) ends the ladder. "Haan, theek hoon" on a call is logged, never trusted.
-6. **Saathi** (Strands agent on Bedrock Nova 2 Lite with a Guardrail) answers his repeated questions only from the family's
+6. **Saathi** (Strands agent using Claude, checked by a Bedrock Guardrail) answers his repeated questions only from the family's
    Memory Book, in Hindi (Transcribe in, Polly Kajal out). The questions, timed against sunset, become the weekly doctor report.
