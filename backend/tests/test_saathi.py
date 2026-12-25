@@ -372,3 +372,16 @@ def test_small_talk_must_carry_no_facts():
     assert not _chat_ok("Papa, Priya 10 baje aayegi.")
     assert not _chat_ok("Papa, dawai le lijiye.")
     assert not _chat_ok("Papa, Shanivaar ko milenge.")
+
+
+def test_hurt_or_lost_gets_a_safe_fixed_reply_without_a_model(monkeypatch):
+    def boom():
+        raise AssertionError("the model must not be built")
+
+    monkeypatch.setattr(saathi, "_chat_model", boom)
+    hurt = saathi.ask("papa", "Main gir gaya", "PWA")
+    assert hurt["answer_text"] == saathi.FALL_REPLY and "112" in hurt["answer_text"]
+    assert saathi.ask("papa", "मैं गिर गया", "PWA")["answer_text"] == saathi.FALL_REPLY
+    lost = saathi.ask("papa", "Main ghar ka raasta bhool gaya", "PWA", directions=lambda _e: "Papa, aap ghar par hi hain.")
+    assert lost["answer_text"] == "Papa, aap ghar par hi hain."
+    assert saathi.ask("papa", "मैं घर का रास्ता भूल गया", "PWA", directions=lambda _e: None)["answer_text"] == saathi.walking.SAFE

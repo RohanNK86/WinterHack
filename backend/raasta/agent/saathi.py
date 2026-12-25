@@ -376,6 +376,26 @@ def _verified_source(q: _Question, question: str, answer: str, stop_reason: str)
     return source
 
 
+_FALL = re.compile(
+    r"gir (gaya|gayi|gaye|pada|padi)|girna|girne|chot|dard|bachao|madad|behosh|chakkar|saans"
+    r"|गिर|चोट|दर्द|बचाओ|मदद|बेहोश|चक्कर|सांस|साँस",
+    re.IGNORECASE,
+)
+_LOST = re.compile(
+    r"(raasta|rasta|ghar).*(bhool|bhul|kho |kho$|nahi mil)|(bhool|bhul|kho ).*(raasta|rasta|ghar)"
+    r"|(रास्ता|घर).*(भूल|खो|नहीं मिल)|(भूल|खो).*(रास्ता|घर)",
+    re.IGNORECASE,
+)
+FALL_REPLY = "Papa, ghabraiye mat. Jahan hain wahin baithiye. Zaroorat ho to abhi 112 par call kijiye, aur Priya ko bhi call kijiye."
+
+
+def _urgent(q: _Question, question: str, topic: str, reply: str, channel: str) -> dict:
+    """Papa is hurt or lost: a fixed, safe reply from code. No model, no Guardrail, nothing that can fail."""
+    if q.authorized("LogQuestion"):
+        memory.log_question(q.elder_id, question, topic, None, channel, q.profile)
+    return {"answer_text": reply, "grounded_fact_id": None, "repeat_count_today": 1, "grounded": False}
+
+
 def directions_home(elder_id: str) -> str | None:
     """The same Cedar-checked, audited directions tool, without the model. None if Cedar says no."""
     return _Question(elder_id, walking.home_text).get_directions_home().get("directions")
@@ -397,6 +417,11 @@ def ask(
     directions, or None when there are none. `spoken` is roman_question(question) if the caller already has it.
     """
     q = _Question(elder_id, directions)
+    if _FALL.search(question):
+        return _urgent(q, question, "other", FALL_REPLY, channel)
+    if _LOST.search(question):
+        reply = (q.directions(elder_id) if q.directions and q.authorized("GetDirectionsHome") else None) or walking.SAFE
+        return _urgent(q, question, "home", reply, channel)
     answer, source, llm_error = UNKNOWN, None, None
     try:
         # The model and the Guardrail see `spoken`; `question` (as heard) is what gets logged.
